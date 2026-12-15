@@ -1,0 +1,221 @@
+trigger:
+  branches:
+    include:
+      - main
+      - develop
+
+pr:
+  branches:
+    include:
+      - main
+
+parameters:
+  - name: environment
+    displayName: Target AWS Environment
+    type: string
+    default: dev
+    values:
+      - dev
+      - staging
+      - prod
+  - name: deployToAws
+    displayName: Run AWS Deployment Stage
+    type: boolean
+    default: true
+  - name: enableCloudFront
+    displayName: Enable CloudFront CDN (requires AWS account verification)
+    type: boolean
+    default: false
+  - name: enableAIEnrichment
+    displayName: Enable Groq AI Enrichment
+    type: boolean
+    default: true
+
+variables:
+  AWS_REGION: "us-east-1"
+  STACK_NAME: "invoiceiq-${{ parameters.environment }}"
+  # Configure these secret/pipeline variables in Azure DevOps (Pipeline -> Variables):
+  # - AWS_ACCESS_KEY_ID (secret)
+  # - AWS_SECRET_ACCESS_KEY (secret)
+  # - GROQ_API_KEY (secret, optional - if omitted, keeps existing value on stack update)
+  # - BUDGET_ALERT_EMAIL (optional)
+  # - SAM_ARTIFACTS_BUCKET (optional - defaults to SAM --resolve-s3)
+
+stages:
+  - stage: CI
+    displayName: "CI — Backend Tests, Lint & Frontend Build"
+    jobs:
+      - job: BackendTests
+        displayName: "Backend Tests & Lint"
+        pool:
+          vmImage: "ubuntu-latest"
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.13"
+
+          - script: |
+              python -m pip install --upgrade pip
+              pip install -e ".[dev]"
+              python scripts/generate_sample_invoices.py
+              python -m pytest -v
+              python -m ruff check backend scripts
+              python -m backend.cli process --input-dir sample-invoices --output-dir output --batch-id AZDO-CI-001 --enable-ai
+            displayName: "Run pytest, ruff, and CLI smoke test"
+
+      - job: FrontendBuild
+        displayName: "Next.js Static Build"
+        pool:
+          vmImage: "ubuntu-latest"
+        steps:
+          - task: NodeTool@0
+            inputs:
+              versionSpec: "22.x"
+
+          - script: |
+              cd frontend
+              npm ci
+              npm run build
+            displayName: "Install npm deps and build static export"
+
+  - stage: DeployAWS
+    displayName: "CD — Deploy SAM Stack & CloudFront Frontend"
+    dependsOn: CI
+    condition: and(succeeded(), eq('${{ parameters.deployToAws }}', 'true'), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+      - job: DeployServerless
+        displayName: "SAM Deploy & Sync Frontend"
+        pool:
+          vmImage: "ubuntu-latest"
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: "3.13"
+
+          - task: NodeTool@0
+            inputs:
+              versionSpec: "22.x"
+
+          - script: |
+              pip install awscli aws-sam-cli
+              sam --version
+            displayName: "Install AWS CLI & SAM CLI"
+
+          - script: |
+              set -euo pipefail
+              cd infrastructure
+              sam build --use-container
+
+              S3_ARGS=(--resolve-s3)
+              if [ -n "${SAM_ARTIFACTS_BUCKET:-}" ] && [ "${SAM_ARTIFACTS_BUCKET}" != '$(SAM_ARTIFACTS_BUCKET)' ]; then
+                S3_ARGS=(--s3-bucket "${SAM_ARTIFACTS_BUCKET}")
+              fi
+
+              sam package \
+                "${S3_ARGS[@]}" \
+                --s3-prefix "${STACK_NAME}" \
+                --region "${AWS_REGION}" \
+                --output-template-file .aws-sam/packaged.yaml
+
+              STACK_EXISTS=true
+              if ! aws cloudformation describe-stacks --stack-name "${STACK_NAME}" --region "${AWS_REGION}" >/dev/null 2>&1; then
+                STACK_EXISTS=false
+              fi
+
+              CF_PARAMS=(
+                "ParameterKey=Environment,ParameterValue=${{ parameters.environment }}"
+                "ParameterKey=EnableCloudFront,ParameterValue=${{ lower(parameters.enableCloudFront) }}"
+                "ParameterKey=OcrProvider,ParameterValue=auto"
+                "ParameterKey=OcrFallbackOrder,ParameterValue=textract,bedrock,groq"
+                "ParameterKey=BedrockModelId,ParameterValue=us.amazon.nova-lite-v1:0"
+                "ParameterKey=EnableAIEnrichment,ParameterValue=${{ lower(parameters.enableAIEnrichment) }}"
+                "ParameterKey=AllowedCorsOrigin,ParameterValue=*"
+                "ParameterKey=MonthlyBudgetLimitUSD,ParameterValue=25"
+              )
+
+              if [ -n "${GROQ_API_KEY:-}" ] && [ "${GROQ_API_KEY}" != '$(GROQ_API_KEY)' ]; then
+                CF_PARAMS+=("ParameterKey=GroqApiKey,ParameterValue=${GROQ_API_KEY}")
+              elif [ "${STACK_EXISTS}" = "true" ]; then
+                CF_PARAMS+=("ParameterKey=GroqApiKey,UsePreviousValue=true")
+              fi
+
+              if [ -n "${BUDGET_ALERT_EMAIL:-}" ] && [ "${BUDGET_ALERT_EMAIL}" != '$(BUDGET_ALERT_EMAIL)' ]; then
+                CF_PARAMS+=("ParameterKey=BudgetAlertEmail,ParameterValue=${BUDGET_ALERT_EMAIL}")
+              elif [ "${STACK_EXISTS}" = "true" ]; then
+                CF_PARAMS+=("ParameterKey=BudgetAlertEmail,UsePreviousValue=true")
+              fi
+
+              if [ "${STACK_EXISTS}" = "true" ]; then
+                set +e
+                OUT=$(aws cloudformation update-stack \
+                  --stack-name "${STACK_NAME}" \
+                  --template-body file://.aws-sam/packaged.yaml \
+                  --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+                  --region "${AWS_REGION}" \
+                  --parameters "${CF_PARAMS[@]}" 2>&1)
+                STATUS=$?
+                set -e
+                if [ $STATUS -ne 0 ]; then
+                  if echo "$OUT" | grep -q "No updates are to be performed"; then
+                    echo "No CloudFormation changes to deploy."
+                  else
+                    echo "$OUT" >&2
+                    exit $STATUS
+                  fi
+                else
+                  aws cloudformation wait stack-update-complete --stack-name "${STACK_NAME}" --region "${AWS_REGION}"
+                fi
+              else
+                aws cloudformation create-stack \
+                  --stack-name "${STACK_NAME}" \
+                  --template-body file://.aws-sam/packaged.yaml \
+                  --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+                  --region "${AWS_REGION}" \
+                  --parameters "${CF_PARAMS[@]}"
+                aws cloudformation wait stack-create-complete --stack-name "${STACK_NAME}" --region "${AWS_REGION}"
+              fi
+            displayName: "Build & deploy AWS SAM stack"
+            env:
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+              AWS_DEFAULT_REGION: $(AWS_REGION)
+              STACK_NAME: $(STACK_NAME)
+              GROQ_API_KEY: $(GROQ_API_KEY)
+              BUDGET_ALERT_EMAIL: $(BUDGET_ALERT_EMAIL)
+              SAM_ARTIFACTS_BUCKET: $(SAM_ARTIFACTS_BUCKET)
+
+          - script: |
+              set -euo pipefail
+              API_URL=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text)
+              FRONTEND_BUCKET=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
+              CF_DIST_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDistributionId'].OutputValue" --output text)
+              COGNITO_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CognitoHostedUiDomain'].OutputValue" --output text)
+              COGNITO_CLIENT_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='UserPoolClientId'].OutputValue" --output text)
+              CF_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomainName'].OutputValue" --output text)
+
+              if [ -n "$CF_DOMAIN" ] && [ "$CF_DOMAIN" != "None" ]; then
+                REDIRECT_URI="https://${CF_DOMAIN}/"
+              else
+                REDIRECT_URI="http://localhost:3000/"
+              fi
+
+              cd frontend
+              npm ci
+              NEXT_PUBLIC_API_URL="$API_URL" \
+              NEXT_PUBLIC_AUTH_MODE="cognito" \
+              NEXT_PUBLIC_COGNITO_DOMAIN="$COGNITO_DOMAIN" \
+              NEXT_PUBLIC_COGNITO_CLIENT_ID="$COGNITO_CLIENT_ID" \
+              NEXT_PUBLIC_COGNITO_REDIRECT_URI="$REDIRECT_URI" \
+              npm run build
+
+              aws s3 sync out "s3://${FRONTEND_BUCKET}" --delete
+              if [ -n "$CF_DIST_ID" ] && [ "$CF_DIST_ID" != "None" ]; then
+                aws cloudfront create-invalidation --distribution-id "$CF_DIST_ID" --paths "/*"
+              else
+                echo "CloudFront not enabled; synced static build to S3 only."
+              fi
+            displayName: "Build Next.js with stack outputs, sync to S3 & invalidate CloudFront"
+            env:
+              AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+              AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+              AWS_DEFAULT_REGION: $(AWS_REGION)

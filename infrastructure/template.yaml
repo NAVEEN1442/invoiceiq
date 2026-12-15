@@ -1,0 +1,853 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  InvoiceIQ — Serverless Indian GST invoice extraction, validation, review, and Excel platform.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  OcrProvider:
+    Type: String
+    Default: auto
+    Description: OCR mode ('auto' uses OcrFallbackOrder, or set single/comma-separated e.g. textract,bedrock,groq)
+  OcrFallbackOrder:
+    Type: String
+    Default: textract,bedrock,groq
+    Description: Ordered fallback chain when OcrProvider is auto
+  BedrockModelId:
+    Type: String
+    Default: us.amazon.nova-lite-v1:0
+  GroqApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Optional Groq API key for fallback OCR or Stage E normalization
+  EnableAIEnrichment:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+  AllowedCorsOrigin:
+    Type: String
+    Default: "*"
+  MonthlyBudgetLimitUSD:
+    Type: Number
+    Default: 25
+  BudgetAlertEmail:
+    Type: String
+    Default: ""
+  EnableCloudFront:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Enable CloudFront CDN (requires AWS account CloudFront verification)
+
+Conditions:
+  HasBudgetEmail: !Not [!Equals [!Ref BudgetAlertEmail, ""]]
+  EnableCloudFrontCondition: !Equals [!Ref EnableCloudFront, "true"]
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 30
+    MemorySize: 512
+    Architectures:
+      - x86_64
+    Layers:
+      - !Ref DependenciesLayer
+    Environment:
+      Variables:
+        ENVIRONMENT: !Ref Environment
+        OCR_PROVIDER: !Ref OcrProvider
+        OCR_FALLBACK_ORDER: !Ref OcrFallbackOrder
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        GROQ_API_KEY: !Ref GroqApiKey
+        BATCHES_TABLE: !Ref BatchesTable
+        INVOICES_TABLE: !Ref InvoicesTable
+        TEXTRACT_JOBS_TABLE: !Ref TextractJobsTable
+        DOCUMENTS_BUCKET: !Ref DocumentsBucket
+        ENABLE_AI: !Ref EnableAIEnrichment
+        MAX_BATCH_SIZE: "50"
+        MAX_FILE_SIZE_BYTES: "15728640"
+        MAX_PDF_PAGES: "20"
+        PRESIGNED_URL_TTL_SECONDS: "900"
+        ALLOWED_CORS_ORIGIN: !Ref AllowedCorsOrigin
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # Storage: Private S3 Buckets
+  # ---------------------------------------------------------------------------
+  DocumentsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub invoiceiq-documents-${Environment}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ["*"]
+            AllowedMethods: [PUT, GET, HEAD]
+            AllowedOrigins: [!Ref AllowedCorsOrigin]
+            MaxAge: 3000
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireRawExtractionsAfter30Days
+            Prefix: private/
+            Status: Enabled
+            TagFilters:
+              - Key: lifecycle
+                Value: temp
+            ExpirationInDays: 30
+
+  FrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub invoiceiq-frontend-${Environment}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  # ---------------------------------------------------------------------------
+  # Database: DynamoDB Tables (Pay-Per-Request for low idle cost)
+  # ---------------------------------------------------------------------------
+  BatchesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub invoiceiq-batches-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: tenant_id
+          AttributeType: S
+        - AttributeName: batch_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: tenant_id
+          KeyType: HASH
+        - AttributeName: batch_id
+          KeyType: RANGE
+
+  InvoicesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub invoiceiq-invoices-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: batch_id
+          AttributeType: S
+        - AttributeName: invoice_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: batch_id
+          KeyType: HASH
+        - AttributeName: invoice_id
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: invoice_id-index
+          KeySchema:
+            - AttributeName: invoice_id
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  TextractJobsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub invoiceiq-textract-jobs-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: textract_job_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: textract_job_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  # ---------------------------------------------------------------------------
+  # Cognito User Pool, Hosted UI Domain & HTTP API Gateway with JWT Authorizer
+  # ---------------------------------------------------------------------------
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub invoiceiq-users-${Environment}
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      Schema:
+        - Name: tenant_id
+          AttributeDataType: String
+          Mutable: true
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub invoiceiq-${Environment}-${AWS::AccountId}
+      UserPoolId: !Ref UserPool
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub invoiceiq-web-client-${Environment}
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      SupportedIdentityProviders: [COGNITO]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      CallbackURLs: !If
+        - EnableCloudFrontCondition
+        - - http://localhost:3000/
+          - !Sub https://${FrontendDistribution.DomainName}/
+        - - http://localhost:3000/
+      LogoutURLs: !If
+        - EnableCloudFrontCondition
+        - - http://localhost:3000/
+          - !Sub https://${FrontendDistribution.DomainName}/
+        - - http://localhost:3000/
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+
+  InvoiceIQHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedCorsOrigin]
+        AllowHeaders: [Authorization, Content-Type, X-Tenant-Id]
+        AllowMethods: [GET, POST, PATCH, OPTIONS]
+      Auth:
+        DefaultAuthorizer: CognitoJwtAuthorizer
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
+              audience:
+                - !Ref UserPoolClient
+
+  # ---------------------------------------------------------------------------
+  # Asynchronous Textract Callback Messaging (SNS -> SQS + DLQ)
+  # ---------------------------------------------------------------------------
+  TextractEventsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub invoiceiq-textract-events-${Environment}
+
+  TextractCompletionDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub invoiceiq-textract-dlq-${Environment}
+      MessageRetentionPeriod: 1209600
+
+  TextractCompletionQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub invoiceiq-textract-completion-${Environment}
+      VisibilityTimeout: 180
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt TextractCompletionDLQ.Arn
+        maxReceiveCount: 3
+
+  TextractCompletionQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref TextractCompletionQueue
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: sns.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt TextractCompletionQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Ref TextractEventsTopic
+
+  TextractSnsSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref TextractEventsTopic
+      Protocol: sqs
+      Endpoint: !GetAtt TextractCompletionQueue.Arn
+
+  TextractSnsPublishRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: textract.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: PublishTextractEvents
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref TextractEventsTopic
+
+  # ---------------------------------------------------------------------------
+  # Shared Python Dependencies Layer (built once, shared across all Lambdas)
+  # ---------------------------------------------------------------------------
+  DependenciesLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub invoiceiq-python-deps-${Environment}
+      Description: Shared Python runtime dependencies for InvoiceIQ Lambdas
+      ContentUri: layers/deps/
+      CompatibleRuntimes:
+        - python3.13
+    Metadata:
+      BuildMethod: python3.13
+
+  # ---------------------------------------------------------------------------
+  # Lambda Functions (Least-Privilege IAM per Function)
+  # ---------------------------------------------------------------------------
+  BatchManagerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-batch-manager-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.batch_manager.handler.lambda_handler
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Ref InvoiceProcessingStateMachine
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BatchesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InvoicesTable
+        - S3CrudPolicy:
+            BucketName: !Ref DocumentsBucket
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt InvoiceProcessingStateMachine.Name
+      Events:
+        CreateBatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches
+            Method: POST
+        ListBatches:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches
+            Method: GET
+        GetBatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}
+            Method: GET
+        GenerateUploadUrls:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/uploads
+            Method: POST
+        CompleteUploads:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/complete
+            Method: POST
+        GetBatchStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/status
+            Method: GET
+        ListBatchInvoices:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/invoices
+            Method: GET
+        GetInvoice:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/invoices/{invoiceId}
+            Method: GET
+        GetInvoiceSource:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/invoices/{invoiceId}/source
+            Method: GET
+
+  InvoiceStarterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-invoice-starter-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.invoice_starter.handler.lambda_handler
+      Timeout: 120
+      MemorySize: 1024
+      Environment:
+        Variables:
+          TEXTRACT_SNS_TOPIC_ARN: !Ref TextractEventsTopic
+          TEXTRACT_SNS_ROLE_ARN: !GetAtt TextractSnsPublishRole.Arn
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BatchesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InvoicesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TextractJobsTable
+        - S3CrudPolicy:
+            BucketName: !Ref DocumentsBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - arn:aws:bedrock:*::foundation-model/*
+                - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*
+            - Effect: Allow
+              Action:
+                - states:SendTaskSuccess
+                - states:SendTaskFailure
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - textract:StartExpenseAnalysis
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - iam:PassRole
+              Resource: !GetAtt TextractSnsPublishRole.Arn
+
+  TextractCompletionFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-textract-completion-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.textract_completion.handler.lambda_handler
+      Timeout: 120
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BatchesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InvoicesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TextractJobsTable
+        - S3CrudPolicy:
+            BucketName: !Ref DocumentsBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - textract:GetExpenseAnalysis
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - arn:aws:bedrock:*::foundation-model/*
+                - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*
+            - Effect: Allow
+              Action:
+                - states:SendTaskSuccess
+                - states:SendTaskFailure
+              Resource: "*"
+      Events:
+        TextractCompletionSQS:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt TextractCompletionQueue.Arn
+            BatchSize: 5
+
+  ReviewManagerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-review-manager-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.review_manager.handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BatchesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InvoicesTable
+      Events:
+        PatchInvoice:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/invoices/{invoiceId}
+            Method: PATCH
+        ApproveInvoice:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/invoices/{invoiceId}/approve
+            Method: POST
+        RejectInvoice:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/invoices/{invoiceId}/reject
+            Method: POST
+        CompleteReview:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/review/complete
+            Method: POST
+
+  ExcelGeneratorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-excel-generator-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.excel_generator.handler.lambda_handler
+      Timeout: 60
+      MemorySize: 1024
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BatchesTable
+        - DynamoDBReadPolicy:
+            TableName: !Ref InvoicesTable
+        - S3CrudPolicy:
+            BucketName: !Ref DocumentsBucket
+      Events:
+        ExportDraft:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/exports
+            Method: POST
+        ExportFinal:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/exports/final
+            Method: POST
+        ListBatchExports:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/batches/{batchId}/exports
+            Method: GET
+        DownloadExport:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /api/v1/exports/{exportId}/download
+            Method: GET
+
+  # ---------------------------------------------------------------------------
+  # Step Functions State Machine & Finalizer (decoupled to avoid circular ref)
+  # ---------------------------------------------------------------------------
+  BatchFinalizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-batch-finalizer-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.batch_manager.handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BatchesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref InvoicesTable
+
+  InvoiceProcessingStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub invoiceiq-processing-${Environment}
+      DefinitionUri: state-machine.asl.json
+      DefinitionSubstitutions:
+        InvoiceStarterFunctionArn: !GetAtt InvoiceStarterFunction.Arn
+        BatchManagerFunctionArn: !GetAtt BatchFinalizerFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref InvoiceStarterFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref BatchFinalizerFunction
+
+  # ---------------------------------------------------------------------------
+  # CloudFront CDN + Origin Access Control (OAC) for Static Next.js Frontend
+  # ---------------------------------------------------------------------------
+  FrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: EnableCloudFrontCondition
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub invoiceiq-frontend-oac-${Environment}
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  FrontendUriRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Condition: EnableCloudFrontCondition
+    Properties:
+      Name: !Sub invoiceiq-uri-rewrite-${Environment}
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Append index.html to directory routes for Next.js static export
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri.endsWith('/')) {
+            request.uri += 'index.html';
+          } else if (!uri.includes('.')) {
+            request.uri += '/index.html';
+          }
+          return request;
+        }
+
+  FrontendResponseHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Condition: EnableCloudFrontCondition
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub invoiceiq-security-headers-${Environment}
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: true
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: SAMEORIGIN
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: strict-origin-when-cross-origin
+            Override: true
+
+  FrontendDistribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: EnableCloudFrontCondition
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub InvoiceIQ Frontend CDN (${Environment})
+        DefaultRootObject: index.html
+        HttpVersion: http2
+        Origins:
+          - Id: FrontendS3Origin
+            DomainName: !GetAtt FrontendBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
+        DefaultCacheBehavior:
+          TargetOriginId: FrontendS3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref FrontendResponseHeadersPolicy
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt FrontendUriRewriteFunction.FunctionARN
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 404
+            ResponsePagePath: /404.html
+          - ErrorCode: 404
+            ResponseCode: 404
+            ResponsePagePath: /404.html
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+
+  FrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: EnableCloudFrontCondition
+    Properties:
+      Bucket: !Ref FrontendBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub ${FrontendBucket.Arn}/*
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendDistribution}
+
+  # ---------------------------------------------------------------------------
+  # CloudWatch Log Retention, DLQ Alarm, Dashboard & AWS Budget Alert
+  # ---------------------------------------------------------------------------
+  BatchManagerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-batch-manager-${Environment}
+      RetentionInDays: 30
+
+  BatchFinalizerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-batch-finalizer-${Environment}
+      RetentionInDays: 30
+
+  InvoiceStarterLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-invoice-starter-${Environment}
+      RetentionInDays: 30
+
+  TextractCompletionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-textract-completion-${Environment}
+      RetentionInDays: 30
+
+  ReviewManagerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-review-manager-${Environment}
+      RetentionInDays: 30
+
+  ExcelGeneratorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-excel-generator-${Environment}
+      RetentionInDays: 30
+
+  TextractDLQAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub invoiceiq-textract-dlq-nonempty-${Environment}
+      AlarmDescription: Triggers when failed Textract notifications land in the DLQ
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt TextractCompletionDLQ.QueueName
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+
+  InvoiceIQDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Sub invoiceiq-logs-${Environment}
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "Lambda Invocations & Errors",
+                "region": "${AWS::Region}",
+                "metrics": [
+                  ["AWS/Lambda", "Invocations", "FunctionName", "invoiceiq-batch-manager-${Environment}"],
+                  [".", "Errors", ".", "."],
+                  [".", "Invocations", ".", "invoiceiq-textract-completion-${Environment}"],
+                  [".", "Errors", ".", "."]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "title": "SQS Textract Queue & DLQ Depth",
+                "region": "${AWS::Region}",
+                "metrics": [
+                  ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", "${TextractCompletionQueue.QueueName}"],
+                  [".", "ApproximateNumberOfMessagesVisible", ".", "${TextractCompletionDLQ.QueueName}"]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0, "y": 6, "width": 24, "height": 6,
+              "properties": {
+                "title": "Step Functions Batch Executions",
+                "region": "${AWS::Region}",
+                "metrics": [
+                  ["AWS/States", "ExecutionsStarted", "StateMachineArn", "${InvoiceProcessingStateMachine}"],
+                  [".", "ExecutionsSucceeded", ".", "."],
+                  [".", "ExecutionsFailed", ".", "."]
+                ]
+              }
+            }
+          ]
+        }
+
+  CreditProtectionBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub invoiceiq-credit-guard-${Environment}
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetLimitUSD
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+
+Outputs:
+  ApiEndpoint:
+    Description: InvoiceIQ HTTP API base URL
+    Value: !Sub https://${InvoiceIQHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  CloudFrontDomainName:
+    Condition: EnableCloudFrontCondition
+    Description: CloudFront HTTPS domain serving the static Next.js frontend
+    Value: !GetAtt FrontendDistribution.DomainName
+  CloudFrontDistributionId:
+    Condition: EnableCloudFrontCondition
+    Description: CloudFront Distribution ID for cache invalidation
+    Value: !Ref FrontendDistribution
+  DashboardName:
+    Description: CloudWatch Monitoring Dashboard Name
+    Value: !Ref InvoiceIQDashboard
+  UserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Description: Cognito App Client ID
+    Value: !Ref UserPoolClient
+  CognitoHostedUiDomain:
+    Description: Cognito Hosted UI domain for NEXT_PUBLIC_COGNITO_DOMAIN
+    Value: !Sub https://invoiceiq-${Environment}-${AWS::AccountId}.auth.${AWS::Region}.amazoncognito.com
+  DocumentsBucketName:
+    Description: Private S3 bucket for invoices, raw extractions, and Excel exports
+    Value: !Ref DocumentsBucket
+  FrontendBucketName:
+    Description: S3 bucket for static Next.js frontend
+    Value: !Ref FrontendBucket
+  StateMachineArn:
+    Description: Step Functions processing state machine ARN
+    Value: !Ref InvoiceProcessingStateMachine

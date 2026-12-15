@@ -1,0 +1,271 @@
+{
+  "DocumentMetadata": {
+    "Pages": 1
+  },
+  "ExpenseDocuments": [
+    {
+      "ExpenseIndex": 1,
+      "SummaryFields": [
+        {
+          "Type": {
+            "Text": "VENDOR_NAME"
+          },
+          "LabelDetection": {
+            "Text": "Vendor Name"
+          },
+          "ValueDetection": {
+            "Text": "Rajputana Logistics & Warehousing",
+            "Confidence": 96.2
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "VENDOR_GST_NUMBER"
+          },
+          "LabelDetection": {
+            "Text": "Vendor GSTIN"
+          },
+          "ValueDetection": {
+            "Text": "08ABCDE1234F1Z9",
+            "Confidence": 81.5
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "RECEIVER_NAME"
+          },
+          "LabelDetection": {
+            "Text": "Buyer Name"
+          },
+          "ValueDetection": {
+            "Text": "Apex Retail Solutions LLP",
+            "Confidence": 95.1
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "TAX_PAYER_ID"
+          },
+          "LabelDetection": {
+            "Text": "Buyer GSTIN"
+          },
+          "ValueDetection": {
+            "Text": "29AADCA9981M1ZU",
+            "Confidence": 94.0
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "INVOICE_RECEIPT_ID"
+          },
+          "LabelDetection": {
+            "Text": "Invoice Number"
+          },
+          "ValueDetection": {
+            "Text": "RLW-2026-091",
+            "Confidence": 97.4
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "INVOICE_RECEIPT_DATE"
+          },
+          "LabelDetection": {
+            "Text": "Invoice Date"
+          },
+          "ValueDetection": {
+            "Text": "03/12/2026",
+            "Confidence": 76.4
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "OTHER"
+          },
+          "LabelDetection": {
+            "Text": "Place of Supply"
+          },
+          "ValueDetection": {
+            "Text": "08 - Rajasthan",
+            "Confidence": 92.0
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "SUBTOTAL"
+          },
+          "LabelDetection": {
+            "Text": "Taxable Value"
+          },
+          "ValueDetection": {
+            "Text": "20000.00",
+            "Confidence": 98.1
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "TAX"
+          },
+          "LabelDetection": {
+            "Text": "CGST"
+          },
+          "ValueDetection": {
+            "Text": "1800.00",
+            "Confidence": 97.0
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "TAX"
+          },
+          "LabelDetection": {
+            "Text": "SGST"
+          },
+          "ValueDetection": {
+            "Text": "1800.00",
+            "Confidence": 97.0
+          },
+          "PageNumber": 1
+        },
+        {
+          "Type": {
+            "Text": "TOTAL"
+          },
+          "LabelDetection": {
+            "Text": "Grand Total"
+          },
+          "ValueDetection": {
+            "Text": "24100.00",
+            "Confidence": 91.5
+          },
+          "PageNumber": 1
+        }
+      ],
+      "LineItemGroups": [
+        {
+          "LineItemGroupIndex": 0,
+          "LineItems": [
+            {
+              "LineItemExpenseFields": [
+                {
+                  "Type": {
+                    "Text": "ITEM"
+                  },
+                  "ValueDetection": {
+                    "Text": "Cold Chain Freight - Jaipur Hub",
+                    "Confidence": 95.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "OTHER"
+                  },
+                  "LabelDetection": {
+                    "Text": "HSN/SAC"
+                  },
+                  "ValueDetection": {
+                    "Text": "996511",
+                    "Confidence": 94.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "QUANTITY"
+                  },
+                  "ValueDetection": {
+                    "Text": "1",
+                    "Confidence": 99.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "UNIT_PRICE"
+                  },
+                  "ValueDetection": {
+                    "Text": "20000.00",
+                    "Confidence": 98.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "OTHER"
+                  },
+                  "LabelDetection": {
+                    "Text": "Taxable Value"
+                  },
+                  "ValueDetection": {
+                    "Text": "20000.00",
+                    "Confidence": 98.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "OTHER"
+                  },
+                  "LabelDetection": {
+                    "Text": "GST %"
+                  },
+                  "ValueDetection": {
+                    "Text": "18%",
+                    "Confidence": 96.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "OTHER"
+                  },
+                  "LabelDetection": {
+                    "Text": "CGST"
+                  },
+                  "ValueDetection": {
+                    "Text": "1800.00",
+                    "Confidence": 97.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "OTHER"
+                  },
+                  "LabelDetection": {
+                    "Text": "SGST"
+                  },
+                  "ValueDetection": {
+                    "Text": "1800.00",
+                    "Confidence": 97.0
+                  },
+                  "PageNumber": 1
+                },
+                {
+                  "Type": {
+                    "Text": "PRICE"
+                  },
+                  "ValueDetection": {
+                    "Text": "23600.00",
+                    "Confidence": 97.5
+                  },
+                  "PageNumber": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

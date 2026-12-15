@@ -1,0 +1,17 @@
+# Exclude non-Lambda directories from AWS SAM build artifacts
+frontend/
+sample-invoices/
+output/
+docs/
+scripts/
+.github/
+.git/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+backend/tests/
+backend/api/
+*.xlsx
+*.pdf
+*.png
+*.jpg

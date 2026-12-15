@@ -1,0 +1,90 @@
+{
+  "Comment": "InvoiceIQ asynchronous GST invoice batch processing state machine (max concurrency 3)",
+  "StartAt": "ProcessInvoicesMap",
+  "States": {
+    "ProcessInvoicesMap": {
+      "Type": "Map",
+      "ItemsPath": "$.invoices",
+      "MaxConcurrency": 3,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "StartTextractWithCallback",
+        "States": {
+          "StartTextractWithCallback": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+            "Parameters": {
+              "FunctionName": "${InvoiceStarterFunctionArn}",
+              "Payload": {
+                "TaskToken.$": "$$.Task.Token",
+                "tenant_id.$": "$.tenant_id",
+                "batch_id.$": "$.batch_id",
+                "invoice_id.$": "$.invoice_id",
+                "source_file_key.$": "$.source_file_key",
+                "source_filename.$": "$.source_filename"
+              }
+            },
+            "TimeoutSeconds": 900,
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Lambda.ServiceException",
+                  "Lambda.AWSLambdaException",
+                  "Lambda.SdkClientException",
+                  "Lambda.TooManyRequestsException",
+                  "Textract.ProvisionedThroughputExceededException",
+                  "Textract.ThrottlingException"
+                ],
+                "IntervalSeconds": 2,
+                "MaxAttempts": 4,
+                "BackoffRate": 2.0
+              }
+            ],
+            "Catch": [
+              {
+                "ErrorEquals": ["States.ALL"],
+                "ResultPath": "$.error",
+                "Next": "InvoiceItemFailedFallback"
+              }
+            ],
+            "End": true
+          },
+          "InvoiceItemFailedFallback": {
+            "Type": "Pass",
+            "Parameters": {
+              "invoice_id.$": "$.invoice_id",
+              "status": "FAILED",
+              "error.$": "$.error"
+            },
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.map_results",
+      "Next": "FinalizeBatch"
+    },
+    "FinalizeBatch": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${BatchManagerFunctionArn}",
+        "Payload": {
+          "action": "finalize_batch",
+          "tenant_id.$": "$.tenant_id",
+          "batch_id.$": "$.batch_id"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException"],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "End": true
+    }
+  }
+}

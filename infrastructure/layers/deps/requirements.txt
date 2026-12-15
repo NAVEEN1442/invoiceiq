@@ -1,0 +1,6 @@
+# Lean runtime dependencies packaged once into DependenciesLayer by `sam build`
+pydantic>=2.10.0,<3.0.0
+openpyxl>=3.1.2,<4.0.0
+python-dateutil>=2.9.0,<3.0.0
+groq>=0.13.0,<2.0.0
+pypdf>=5.0.0,<7.0.0

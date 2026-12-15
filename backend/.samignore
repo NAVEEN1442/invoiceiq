@@ -1,0 +1,6 @@
+tests/
+api/
+cli.py
+__pycache__/
+*.pyc
+.pytest_cache/
