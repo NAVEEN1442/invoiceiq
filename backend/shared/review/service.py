@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from shared.calculations import detect_duplicates, validate_invoice
@@ -135,7 +135,7 @@ def apply_invoice_corrections(
         if field not in EDITABLE_FIELDS:
             raise InvalidCorrectionFieldError(f"Unsupported correction field: {field}")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for field, new_raw in updates.items():
         prior_val = _read_field(invoice, field)
         new_str = _write_field(invoice, field, new_raw)
@@ -183,7 +183,7 @@ def approve_invoice(
     invoice.review_status = ReviewStatus.APPROVED
     invoice.status = InvoiceStatus.APPROVED
     invoice.version += 1
-    invoice.updated_at = datetime.now(timezone.utc)
+    invoice.updated_at = datetime.now(UTC)
     return invoice
 
 
@@ -209,13 +209,13 @@ def reject_invoice(
         )
     )
     invoice.version += 1
-    invoice.updated_at = datetime.now(timezone.utc)
+    invoice.updated_at = datetime.now(UTC)
     return invoice
 
 
 def complete_batch_review(batch: BatchRecord, invoices: list[InvoiceRecord]) -> BatchRecord:
     """Transition batch to REVIEW_COMPLETED and refresh review metrics."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for inv in invoices:
         if inv.review_status == ReviewStatus.APPROVED and inv.status == InvoiceStatus.APPROVED:
             inv.status = InvoiceStatus.FINALIZED

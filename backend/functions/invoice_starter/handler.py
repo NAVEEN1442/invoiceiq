@@ -10,7 +10,7 @@ Executes the ordered OCR fallback chain (`OCR_PROVIDER=auto` -> `textract,bedroc
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -48,7 +48,7 @@ def lambda_handler(
     inv = store.get_invoice(invoice_id, batch_id=batch_id)
     if inv:
         inv.status = InvoiceStatus.PROCESSING
-        inv.updated_at = datetime.now(timezone.utc)
+        inv.updated_at = datetime.now(UTC)
         store.save_invoice(inv)
 
     chain = resolve_ocr_chain(include_local=False)
@@ -83,7 +83,7 @@ def lambda_handler(
     # Hand off to async Textract if reached in chain
     if record is None and meta.get("defer_async_textract"):
         textract = textract_client or TextractClient(region_name=cfg.aws_region)
-        idempotency_token = hashlib.sha256(f"{batch_id}:{invoice_id}".encode("utf-8")).hexdigest()[:64]
+        idempotency_token = hashlib.sha256(f"{batch_id}:{invoice_id}".encode()).hexdigest()[:64]
         try:
             job_id = textract.start_expense_analysis_s3(
                 bucket=store.documents_bucket,
@@ -132,7 +132,7 @@ def lambda_handler(
                     "attempts": attempts + list(fb_meta.get("attempts", [])),
                 }
             else:
-                now = datetime.now(timezone.utc)
+                now = datetime.now(UTC)
                 record = InvoiceRecord(
                     batch_id=batch_id,
                     invoice_id=invoice_id,

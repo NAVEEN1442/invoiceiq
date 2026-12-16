@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -70,8 +70,7 @@ def _auto_fit_columns(ws: Worksheet, min_width: int = 12, max_width: int = 42) -
                 val = "₹999,999.99"
             lines = val.splitlines() or [""]
             longest = max(len(line) for line in lines)
-            if longest > max_len:
-                max_len = longest
+            max_len = max(max_len, longest)
         ws.column_dimensions[col_letter].width = max(min_width, min(max_len + 4, max_width))
 
 
@@ -562,7 +561,7 @@ def _build_metadata_sheet(
         ("Batch Name", batch.batch_name),
         ("Workbook Type", workbook_type),
         ("Batch Status", batch.status.value),
-        ("Generated At (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")),
+        ("Generated At (UTC)", datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")),
         ("Total Files", batch.total_files),
         ("Completed Files", batch.completed_files),
         ("Failed Files", batch.failed_files),

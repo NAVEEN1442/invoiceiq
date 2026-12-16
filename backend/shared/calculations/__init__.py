@@ -188,18 +188,20 @@ def validate_invoice(invoice: InvoiceRecord) -> InvoiceRecord:
                     actual_value=str(invoice.tax.sgst),
                 )
             )
-    elif invoice.tax_regime == TaxRegime.INTER_STATE:
-        if invoice.tax.cgst > Decimal("0.00") or invoice.tax.sgst > Decimal("0.00"):
-            findings.append(
-                ValidationFinding(
-                    code="TAX_TYPE_MISMATCH",
-                    severity=FindingSeverity.ERROR,
-                    field="tax.cgst",
-                    message="Inter-state supply should charge IGST, not CGST/SGST",
-                    expected_value="0.00",
-                    actual_value=f"CGST={invoice.tax.cgst}, SGST={invoice.tax.sgst}",
-                )
+    elif (
+        invoice.tax_regime == TaxRegime.INTER_STATE
+        and (invoice.tax.cgst > Decimal("0.00") or invoice.tax.sgst > Decimal("0.00"))
+    ):
+        findings.append(
+            ValidationFinding(
+                code="TAX_TYPE_MISMATCH",
+                severity=FindingSeverity.ERROR,
+                field="tax.cgst",
+                message="Inter-state supply should charge IGST, not CGST/SGST",
+                expected_value="0.00",
+                actual_value=f"CGST={invoice.tax.cgst}, SGST={invoice.tax.sgst}",
             )
+        )
 
     # 5. Line-item level arithmetic checks
     if not invoice.line_items:

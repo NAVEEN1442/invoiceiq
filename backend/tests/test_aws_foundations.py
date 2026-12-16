@@ -128,7 +128,12 @@ def test_sam_template_and_asl_structure() -> None:
         pass
 
     for tag in ("!Ref", "!Sub", "!GetAtt", "!Not", "!Equals", "!If"):
-        SamLoader.add_constructor(tag, lambda loader, node: f"{tag}:{loader.construct_scalar(node) if isinstance(node, yaml.ScalarNode) else loader.construct_sequence(node)}")
+        SamLoader.add_constructor(
+            tag,
+            lambda loader, node, t=tag: (
+                f"{t}:{loader.construct_scalar(node) if isinstance(node, yaml.ScalarNode) else loader.construct_sequence(node)}"
+            ),
+        )
 
     template = yaml.load(Path("infrastructure/template.yaml").read_text(encoding="utf-8"), Loader=SamLoader)
     resources = template["Resources"]
@@ -233,7 +238,7 @@ def test_dynamo_store_conversion_and_optimistic_lock() -> None:
     )
     try:
         store.save_invoice(inv, expected_version=1)
-        assert False, "Expected VersionConflictError"
+        raise AssertionError("Expected VersionConflictError")
     except VersionConflictError:
         pass
 

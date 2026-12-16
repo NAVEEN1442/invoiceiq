@@ -8,7 +8,7 @@ marking the invoice FAILED.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import boto3
@@ -131,7 +131,7 @@ def lambda_handler(
                 textract_error = f"textract: {textract_error}; {fb_record.failure_reason}"
 
         if record is None:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             record = InvoiceRecord(
                 batch_id=batch_id,
                 invoice_id=invoice_id,

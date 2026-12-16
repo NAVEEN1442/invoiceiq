@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tempfile
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +71,7 @@ def lambda_handler(
         return json_response(200, [e.model_dump(mode="json") for e in exports])
 
     # POST /api/v1/batches/{batchId}/exports or /exports/final
-    if method == "POST" and (path.endswith("/exports") or path.endswith("/exports/final")):
+    if method == "POST" and path.endswith(("/exports", "/exports/final")):
         export_type = "FINAL" if path.endswith("/exports/final") else "DRAFT"
         invoices = store.list_invoices(batch_id)
         if not invoices:
@@ -91,7 +91,7 @@ def lambda_handler(
 
         if export_type == "FINAL":
             batch.status = BatchStatus.COMPLETED
-            batch.updated_at = datetime.now(timezone.utc)
+            batch.updated_at = datetime.now(UTC)
             store.save_batch(batch)
 
         job = ExportJobRecord(

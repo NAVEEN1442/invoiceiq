@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import mimetypes
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -81,10 +81,10 @@ def create_app(store_dir: Path = Path("output/store")) -> FastAPI:
         body: CreateBatchRequest,
         x_tenant_id: str | None = Header(default=None),
     ) -> BatchRecord:
-        batch_id = body.batch_id or f"BATCH-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        batch_id = body.batch_id or f"BATCH-{datetime.now(UTC).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
         if store.get_batch(batch_id) is not None:
             raise HTTPException(status_code=409, detail=f"Batch '{batch_id}' already exists")
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         batch = BatchRecord(
             tenant_id=_tenant(x_tenant_id),
             batch_id=batch_id,
@@ -135,7 +135,7 @@ def create_app(store_dir: Path = Path("output/store")) -> FastAPI:
             uploaded.append({"invoice_id": f"{batch_id}-INV-{idx:03d}", "filename": filename})
 
         batch.status = BatchStatus.UPLOADING
-        batch.updated_at = datetime.now(timezone.utc)
+        batch.updated_at = datetime.now(UTC)
         store.save_batch(batch)
         return {"batch_id": batch_id, "uploaded": uploaded}
 
@@ -178,7 +178,7 @@ def create_app(store_dir: Path = Path("output/store")) -> FastAPI:
         batch.failed_files = failed
         batch.review_required = review_req
         batch.status = BatchStatus.PARTIALLY_FAILED if failed > 0 else BatchStatus.REVIEW_PENDING
-        batch.updated_at = datetime.now(timezone.utc)
+        batch.updated_at = datetime.now(UTC)
         store.save_batch(batch)
 
         return {"batch": batch, "exception_summary": summarize_exceptions(invoices)}
@@ -271,7 +271,7 @@ def create_app(store_dir: Path = Path("output/store")) -> FastAPI:
         batch.review_required = sum(1 for i in all_invoices if i.status == InvoiceStatus.REVIEW_REQUIRED)
         if batch.status == BatchStatus.REVIEW_PENDING:
             batch.status = BatchStatus.REVIEW_IN_PROGRESS
-        batch.updated_at = datetime.now(timezone.utc)
+        batch.updated_at = datetime.now(UTC)
         store.save_batch(batch)
         return updated
 
@@ -298,7 +298,7 @@ def create_app(store_dir: Path = Path("output/store")) -> FastAPI:
         all_invoices = store.list_invoices(inv.batch_id)
         batch.review_required = sum(1 for i in all_invoices if i.status == InvoiceStatus.REVIEW_REQUIRED)
         batch.status = BatchStatus.REVIEW_IN_PROGRESS
-        batch.updated_at = datetime.now(timezone.utc)
+        batch.updated_at = datetime.now(UTC)
         store.save_batch(batch)
         return updated
 
@@ -323,7 +323,7 @@ def create_app(store_dir: Path = Path("output/store")) -> FastAPI:
         all_invoices = store.list_invoices(inv.batch_id)
         batch.review_required = sum(1 for i in all_invoices if i.status == InvoiceStatus.REVIEW_REQUIRED)
         batch.status = BatchStatus.REVIEW_IN_PROGRESS
-        batch.updated_at = datetime.now(timezone.utc)
+        batch.updated_at = datetime.now(UTC)
         store.save_batch(batch)
         return updated
 
@@ -356,7 +356,7 @@ def create_app(store_dir: Path = Path("output/store")) -> FastAPI:
 
         if export_type == "FINAL":
             batch.status = BatchStatus.COMPLETED
-            batch.updated_at = datetime.now(timezone.utc)
+            batch.updated_at = datetime.now(UTC)
             store.save_batch(batch)
 
         job = ExportJobRecord(

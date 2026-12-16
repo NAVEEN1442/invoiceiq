@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -122,11 +122,11 @@ def _parse_pdf_locally(
                     if not desc or desc.lower().startswith(("total", "sub total", "subtotal", "grand total")):
                         continue
 
-                    def _cell(key: str) -> str:
-                        idx = col_map.get(key)
-                        if idx is None or idx >= len(row):
+                    def _cell(key: str, _row=row, _col_map=col_map) -> str:
+                        idx = _col_map.get(key)
+                        if idx is None or idx >= len(_row):
                             return ""
-                        return str(row[idx] or "").replace("\n", " ").strip()
+                        return str(_row[idx] or "").replace("\n", " ").strip()
 
                     qty = to_decimal(_cell("quantity"), Decimal(1))
                     unit_price = money(_cell("unit_price"))
@@ -294,7 +294,7 @@ def _parse_pdf_locally(
                 )
             )
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return InvoiceRecord(
         batch_id=batch_id,
         invoice_id=invoice_id,

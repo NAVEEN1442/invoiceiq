@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from functions.common import (
@@ -92,7 +92,7 @@ def lambda_handler(
         batch.review_required = sum(
             1 for i in store.list_invoices(inv.batch_id) if i.status == InvoiceStatus.REVIEW_REQUIRED
         )
-        batch.updated_at = datetime.now(timezone.utc)
+        batch.updated_at = datetime.now(UTC)
         store.save_batch(batch)
         return json_response(200, updated.model_dump(mode="json"))
 

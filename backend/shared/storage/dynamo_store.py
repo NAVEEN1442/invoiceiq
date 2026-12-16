@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -124,7 +124,7 @@ class DynamoBatchStore:
         failed_delta: int = 0,
         review_required_delta: int = 0,
     ) -> None:
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         self._batches.update_item(
             Key={"tenant_id": tenant_id, "batch_id": batch_id},
             UpdateExpression=(
@@ -208,7 +208,7 @@ class DynamoBatchStore:
                 "source_filename": source_filename,
                 "task_token": task_token,
                 "status": "IN_PROGRESS",
-                "created_at": datetime.now(timezone.utc).isoformat(),
+                "created_at": datetime.now(UTC).isoformat(),
                 "expires_at": Decimal(now + ttl_seconds),
             }
         )
@@ -224,7 +224,7 @@ class DynamoBatchStore:
                 ExpressionAttributeValues={
                     ":new_st": new_status,
                     ":in_prog": "IN_PROGRESS",
-                    ":ca": datetime.now(timezone.utc).isoformat(),
+                    ":ca": datetime.now(UTC).isoformat(),
                 },
                 ReturnValues="ALL_NEW",
             )

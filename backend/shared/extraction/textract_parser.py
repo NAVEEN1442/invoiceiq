@@ -8,7 +8,7 @@ continuation uncertainty flags.
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -237,7 +237,7 @@ def parse_expense_documents(
                             key = "DISCOUNT"
                         elif "taxable" in ef_label:
                             key = "TAXABLE_VALUE"
-                        elif "unit" == ef_label or "uom" in ef_label:
+                        elif ef_label == "unit" or "uom" in ef_label:
                             key = "UNIT"
                     item_fields[key] = (ef_val, ef_conf)
 
@@ -359,7 +359,7 @@ def parse_expense_documents(
         if pos_match:
             place_of_supply = pos_match.group(1).strip().splitlines()[0].strip()
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return InvoiceRecord(
         batch_id=batch_id,
         invoice_id=invoice_id,

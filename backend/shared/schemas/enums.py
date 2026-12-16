@@ -1,9 +1,9 @@
 """Lifecycle enums for batches, invoices, validation, and human review."""
 
-from enum import Enum
+from enum import StrEnum
 
 
-class BatchStatus(str, Enum):
+class BatchStatus(StrEnum):
     CREATED = "CREATED"
     UPLOADING = "UPLOADING"
     PROCESSING = "PROCESSING"
@@ -14,7 +14,7 @@ class BatchStatus(str, Enum):
     PARTIALLY_FAILED = "PARTIALLY_FAILED"
 
 
-class InvoiceStatus(str, Enum):
+class InvoiceStatus(StrEnum):
     UPLOADED = "UPLOADED"
     PROCESSING = "PROCESSING"
     EXTRACTED = "EXTRACTED"
@@ -26,26 +26,26 @@ class InvoiceStatus(str, Enum):
     FAILED = "FAILED"
 
 
-class ValidationStatus(str, Enum):
+class ValidationStatus(StrEnum):
     PASSED = "PASSED"
     WARNINGS = "WARNINGS"
     FAILED = "FAILED"
 
 
-class ReviewStatus(str, Enum):
+class ReviewStatus(StrEnum):
     PENDING = "PENDING"
     IN_REVIEW = "IN_REVIEW"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
 
 
-class FindingSeverity(str, Enum):
+class FindingSeverity(StrEnum):
     ERROR = "ERROR"
     WARNING = "WARNING"
     INFO = "INFO"
 
 
-class TaxRegime(str, Enum):
+class TaxRegime(StrEnum):
     INTRA_STATE = "INTRA_STATE"
     INTER_STATE = "INTER_STATE"
     UNKNOWN = "UNKNOWN"

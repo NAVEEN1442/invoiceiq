@@ -11,7 +11,7 @@ import base64
 import io
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -160,7 +160,7 @@ def _to_invoice_record(
     page_count: int,
     extraction_provider: str,
 ) -> InvoiceRecord:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     line_items: list[LineItem] = []
     for idx, li in enumerate(raw.line_items, start=1):
         if not li.description.strip():

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Annotated, Any
 
@@ -145,7 +145,7 @@ class FieldCorrection(BaseModel):
     extracted_value: str | None = None
     corrected_value: str | None = None
     corrected_by: str | None = None
-    corrected_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    corrected_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     reason: str | None = None
 
 
@@ -196,7 +196,7 @@ class ExportJobRecord(BaseModel):
     status: str = "COMPLETED"
     filename: str
     file_path: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class InvoiceRecord(BaseModel):
@@ -240,8 +240,8 @@ class InvoiceRecord(BaseModel):
     extraction_provider: str = "local"
     failure_reason: str | None = None
     version: int = 1
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 
 class BatchRecord(BaseModel):
@@ -257,5 +257,5 @@ class BatchRecord(BaseModel):
     failed_files: int = 0
     review_required: int = 0
     status: BatchStatus = BatchStatus.CREATED
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

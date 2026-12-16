@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import io
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +64,7 @@ def extract_with_fallback(
                     f"PDF page count ({page_count}) exceeds MAX_PDF_PAGES ({cfg.max_pdf_pages})"
                 )
         except Exception as exc:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             return (
                 InvoiceRecord(
                     batch_id=batch_id,
@@ -162,7 +162,7 @@ def extract_with_fallback(
                 attempts.append(f"textract: {exc}")
                 continue
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     summary = "; ".join(attempts) if attempts else "No OCR providers configured"
     return (
         InvoiceRecord(

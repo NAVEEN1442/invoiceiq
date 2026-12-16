@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +44,7 @@ def _finalize_batch_step(event: dict[str, Any], store: Any) -> dict[str, Any]:
     batch.failed_files = failed
     batch.review_required = review_req
     batch.status = BatchStatus.PARTIALLY_FAILED if failed > 0 else BatchStatus.REVIEW_PENDING
-    batch.updated_at = datetime.now(timezone.utc)
+    batch.updated_at = datetime.now(UTC)
     store.save_batch(batch)
     return batch.model_dump(mode="json")
 
@@ -78,8 +78,8 @@ def lambda_handler(
         if not batch_name or not (1 <= expected_files <= cfg.max_batch_size):
             return json_response(400, {"error": f"batch_name required and expected_files must be 1..{cfg.max_batch_size}"})
 
-        batch_id = body.get("batch_id") or f"BATCH-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
-        now = datetime.now(timezone.utc)
+        batch_id = body.get("batch_id") or f"BATCH-{datetime.now(UTC).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        now = datetime.now(UTC)
         batch = BatchRecord(
             tenant_id=tenant_id,
             batch_id=batch_id,
@@ -141,7 +141,7 @@ def lambda_handler(
             return json_response(400, {"error": f"Provide 1..{cfg.max_batch_size} files"})
 
         uploads: list[dict[str, str]] = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         for idx, fmeta in enumerate(files, start=1):
             filename = Path(str(fmeta.get("filename") or "")).name
             content_type = str(fmeta.get("content_type") or "application/pdf")
@@ -203,7 +203,7 @@ def lambda_handler(
             input=json.dumps(sfn_input),
         )
         batch.status = BatchStatus.PROCESSING
-        batch.updated_at = datetime.now(timezone.utc)
+        batch.updated_at = datetime.now(UTC)
         store.save_batch(batch)
         return json_response(
             202,

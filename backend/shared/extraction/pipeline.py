@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from shared.calculations import detect_duplicates, validate_invoice
@@ -53,7 +53,7 @@ def process_invoice_file(
             validated = enrich_invoice_with_groq(validated)
         return validated
     except Exception as exc:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         return InvoiceRecord(
             batch_id=batch_id,
             invoice_id=invoice_id,
@@ -107,14 +107,12 @@ def process_batch_directory(
     failed = sum(1 for inv in invoices if inv.status == InvoiceStatus.FAILED)
     review_req = sum(1 for inv in invoices if inv.status == InvoiceStatus.REVIEW_REQUIRED)
 
-    if failed > 0 and completed > 0:
-        batch_status = BatchStatus.PARTIALLY_FAILED
-    elif failed == len(invoices) and len(invoices) > 0:
+    if failed > 0 and completed > 0 or failed == len(invoices) and len(invoices) > 0:
         batch_status = BatchStatus.PARTIALLY_FAILED
     else:
         batch_status = BatchStatus.REVIEW_PENDING
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     batch = BatchRecord(
         batch_id=batch_id,
         batch_name=batch_name,
