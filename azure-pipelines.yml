@@ -59,7 +59,13 @@ stages:
 
           - script: |
               set -euo pipefail
-              python -m pip install -e ".[dev]" || (sleep 5 && python -m pip install -e ".[dev]")
+              sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
+              if curl --ipv4 -fsSL https://astral.sh/uv/install.sh | sh; then
+                export PATH="$HOME/.local/bin:$PATH"
+                uv pip install --python "$(which python)" -e ".[dev]"
+              else
+                python -m pip install -e ".[dev]" || (sleep 5 && python -m pip install -e ".[dev]")
+              fi
               python scripts/generate_sample_invoices.py
               python -m pytest -v
               python -m ruff check backend scripts
@@ -102,8 +108,15 @@ stages:
 
           - script: |
               set -euo pipefail
-              python -m pip install wheel setuptools aws-sam-cli || (sleep 5 && python -m pip install wheel setuptools aws-sam-cli)
-              command -v aws >/dev/null 2>&1 || python -m pip install awscli
+              sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
+              if curl --ipv4 -fsSL https://astral.sh/uv/install.sh | sh; then
+                export PATH="$HOME/.local/bin:$PATH"
+                uv pip install --python "$(which python)" wheel setuptools aws-sam-cli
+                command -v aws >/dev/null 2>&1 || uv pip install --python "$(which python)" awscli
+              else
+                python -m pip install wheel setuptools aws-sam-cli || (sleep 5 && python -m pip install wheel setuptools aws-sam-cli)
+                command -v aws >/dev/null 2>&1 || python -m pip install awscli
+              fi
               python --version
               pip --version
               aws --version
@@ -112,6 +125,7 @@ stages:
 
           - script: |
               set -euo pipefail
+              sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
               cd infrastructure
               if ! sam build; then
                 echo "Native sam build failed; retrying once after 5s..."
