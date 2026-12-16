@@ -5,7 +5,7 @@
   },
   {
     "ParameterKey": "EnableCloudFront",
-    "ParameterValue": "false"
+    "ParameterValue": "true"
   },
   {
     "ParameterKey": "OcrProvider",

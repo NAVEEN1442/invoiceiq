@@ -25,7 +25,7 @@ parameters:
   - name: enableCloudFront
     displayName: Enable CloudFront CDN (requires AWS account verification)
     type: boolean
-    default: false
+    default: true
   - name: enableAIEnrichment
     displayName: Enable Groq AI Enrichment
     type: boolean
@@ -122,29 +122,40 @@ stages:
               if ! aws cloudformation describe-stacks --stack-name "${STACK_NAME}" --region "${AWS_REGION}" >/dev/null 2>&1; then
                 STACK_EXISTS=false
               fi
+              export STACK_EXISTS
 
-              CF_PARAMS=(
-                "ParameterKey=Environment,ParameterValue=${{ parameters.environment }}"
-                "ParameterKey=EnableCloudFront,ParameterValue=${{ lower(parameters.enableCloudFront) }}"
-                "ParameterKey=OcrProvider,ParameterValue=auto"
-                "ParameterKey=OcrFallbackOrder,ParameterValue=textract,bedrock,groq"
-                "ParameterKey=BedrockModelId,ParameterValue=us.amazon.nova-lite-v1:0"
-                "ParameterKey=EnableAIEnrichment,ParameterValue=${{ lower(parameters.enableAIEnrichment) }}"
-                "ParameterKey=AllowedCorsOrigin,ParameterValue=*"
-                "ParameterKey=MonthlyBudgetLimitUSD,ParameterValue=25"
-              )
+              python3 - <<'PY'
+              import json
+              import os
 
-              if [ -n "${GROQ_API_KEY:-}" ] && [ "${GROQ_API_KEY}" != '$(GROQ_API_KEY)' ]; then
-                CF_PARAMS+=("ParameterKey=GroqApiKey,ParameterValue=${GROQ_API_KEY}")
-              elif [ "${STACK_EXISTS}" = "true" ]; then
-                CF_PARAMS+=("ParameterKey=GroqApiKey,UsePreviousValue=true")
-              fi
+              def is_set(name: str) -> bool:
+                  val = os.environ.get(name, "")
+                  return bool(val) and val != f"$({name})"
 
-              if [ -n "${BUDGET_ALERT_EMAIL:-}" ] && [ "${BUDGET_ALERT_EMAIL}" != '$(BUDGET_ALERT_EMAIL)' ]; then
-                CF_PARAMS+=("ParameterKey=BudgetAlertEmail,ParameterValue=${BUDGET_ALERT_EMAIL}")
-              elif [ "${STACK_EXISTS}" = "true" ]; then
-                CF_PARAMS+=("ParameterKey=BudgetAlertEmail,UsePreviousValue=true")
-              fi
+              stack_exists = os.environ.get("STACK_EXISTS") == "true"
+              params = [
+                  {"ParameterKey": "Environment", "ParameterValue": "${{ parameters.environment }}"},
+                  {"ParameterKey": "EnableCloudFront", "ParameterValue": "${{ lower(parameters.enableCloudFront) }}"},
+                  {"ParameterKey": "OcrProvider", "ParameterValue": "auto"},
+                  {"ParameterKey": "OcrFallbackOrder", "ParameterValue": "textract,bedrock,groq"},
+                  {"ParameterKey": "BedrockModelId", "ParameterValue": "us.amazon.nova-lite-v1:0"},
+                  {"ParameterKey": "EnableAIEnrichment", "ParameterValue": "${{ lower(parameters.enableAIEnrichment) }}"},
+                  {"ParameterKey": "AllowedCorsOrigin", "ParameterValue": "*"},
+                  {"ParameterKey": "MonthlyBudgetLimitUSD", "ParameterValue": "25"},
+              ]
+              if is_set("GROQ_API_KEY"):
+                  params.append({"ParameterKey": "GroqApiKey", "ParameterValue": os.environ["GROQ_API_KEY"]})
+              elif stack_exists:
+                  params.append({"ParameterKey": "GroqApiKey", "UsePreviousValue": True})
+
+              if is_set("BUDGET_ALERT_EMAIL"):
+                  params.append({"ParameterKey": "BudgetAlertEmail", "ParameterValue": os.environ["BUDGET_ALERT_EMAIL"]})
+              elif stack_exists:
+                  params.append({"ParameterKey": "BudgetAlertEmail", "UsePreviousValue": True})
+
+              with open(".aws-sam/cf-params.json", "w", encoding="utf-8") as f:
+                  json.dump(params, f)
+              PY
 
               if [ "${STACK_EXISTS}" = "true" ]; then
                 set +e
@@ -153,7 +164,7 @@ stages:
                   --template-body file://.aws-sam/packaged.yaml \
                   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
                   --region "${AWS_REGION}" \
-                  --parameters "${CF_PARAMS[@]}" 2>&1)
+                  --parameters file://.aws-sam/cf-params.json 2>&1)
                 STATUS=$?
                 set -e
                 if [ $STATUS -ne 0 ]; then
@@ -172,7 +183,7 @@ stages:
                   --template-body file://.aws-sam/packaged.yaml \
                   --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
                   --region "${AWS_REGION}" \
-                  --parameters "${CF_PARAMS[@]}"
+                  --parameters file://.aws-sam/cf-params.json
                 aws cloudformation wait stack-create-complete --stack-name "${STACK_NAME}" --region "${AWS_REGION}"
               fi
             displayName: "Build & deploy AWS SAM stack"
