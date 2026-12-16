@@ -98,14 +98,26 @@ stages:
               versionSpec: "22.x"
 
           - script: |
-              pip install awscli aws-sam-cli
+              python -m pip install --upgrade pip wheel setuptools
+              python -m pip install awscli aws-sam-cli
+              python --version
+              pip --version
               sam --version
             displayName: "Install AWS CLI & SAM CLI"
 
           - script: |
               set -euo pipefail
               cd infrastructure
-              sam build
+              if ! sam build; then
+                echo "Native sam build failed; retrying once after 5s..."
+                sleep 5
+                rm -rf .aws-sam/build
+                if ! sam build --debug; then
+                  echo "Retrying with sam build --use-container --debug..."
+                  rm -rf .aws-sam/build
+                  sam build --use-container --debug
+                fi
+              fi
 
               S3_ARGS=(--resolve-s3)
               if [ -n "${SAM_ARTIFACTS_BUCKET:-}" ] && [ "${SAM_ARTIFACTS_BUCKET}" != '$(SAM_ARTIFACTS_BUCKET)' ]; then
