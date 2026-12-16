@@ -60,9 +60,22 @@ jobs:
           API_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text)
           FRONTEND_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
           CF_DIST_ID=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDistributionId'].OutputValue" --output text)
+          CF_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomainName'].OutputValue" --output text)
+          USER_POOL_ID=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
+          COGNITO_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='CognitoHostedUiDomain'].OutputValue" --output text)
+          COGNITO_CLIENT_ID=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='UserPoolClientId'].OutputValue" --output text)
+          if [ -n "$CF_DOMAIN" ] && [ "$CF_DOMAIN" != "None" ]; then
+            REDIRECT_URI="https://${CF_DOMAIN}/"
+          else
+            REDIRECT_URI="http://localhost:3000/"
+          fi
           echo "api_url=$API_URL" >> "$GITHUB_OUTPUT"
           echo "frontend_bucket=$FRONTEND_BUCKET" >> "$GITHUB_OUTPUT"
           echo "cf_dist_id=$CF_DIST_ID" >> "$GITHUB_OUTPUT"
+          echo "user_pool_id=$USER_POOL_ID" >> "$GITHUB_OUTPUT"
+          echo "cognito_domain=$COGNITO_DOMAIN" >> "$GITHUB_OUTPUT"
+          echo "cognito_client_id=$COGNITO_CLIENT_ID" >> "$GITHUB_OUTPUT"
+          echo "redirect_uri=$REDIRECT_URI" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -75,6 +88,11 @@ jobs:
         working-directory: frontend
         env:
           NEXT_PUBLIC_API_URL: ${{ steps.outputs.outputs.api_url }}
+          NEXT_PUBLIC_AUTH_MODE: cognito
+          NEXT_PUBLIC_COGNITO_USER_POOL_ID: ${{ steps.outputs.outputs.user_pool_id }}
+          NEXT_PUBLIC_COGNITO_DOMAIN: ${{ steps.outputs.outputs.cognito_domain }}
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ steps.outputs.outputs.cognito_client_id }}
+          NEXT_PUBLIC_COGNITO_REDIRECT_URI: ${{ steps.outputs.outputs.redirect_uri }}
         run: |
           npm ci
           npm run build

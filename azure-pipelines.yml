@@ -233,6 +233,7 @@ stages:
               FRONTEND_BUCKET=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
               CF_DIST_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDistributionId'].OutputValue" --output text)
               COGNITO_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CognitoHostedUiDomain'].OutputValue" --output text)
+              USER_POOL_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
               COGNITO_CLIENT_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='UserPoolClientId'].OutputValue" --output text)
               CF_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomainName'].OutputValue" --output text)
 
@@ -246,6 +247,7 @@ stages:
               npm ci
               NEXT_PUBLIC_API_URL="$API_URL" \
               NEXT_PUBLIC_AUTH_MODE="cognito" \
+              NEXT_PUBLIC_COGNITO_USER_POOL_ID="$USER_POOL_ID" \
               NEXT_PUBLIC_COGNITO_DOMAIN="$COGNITO_DOMAIN" \
               NEXT_PUBLIC_COGNITO_CLIENT_ID="$COGNITO_CLIENT_ID" \
               NEXT_PUBLIC_COGNITO_REDIRECT_URI="$REDIRECT_URI" \

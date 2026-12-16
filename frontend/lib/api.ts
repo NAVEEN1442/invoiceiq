@@ -1,4 +1,8 @@
-import { getStoredToken, isCognitoEnabled } from "./auth";
+import {
+  clearStoredSession,
+  ensureValidToken,
+  isCognitoEnabled,
+} from "./auth";
 import type {
   BatchRecord,
   ExceptionSummary,
@@ -9,8 +13,7 @@ import type {
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
-function authHeaders(extra?: HeadersInit): HeadersInit {
-  const token = isCognitoEnabled() ? getStoredToken() : null;
+function withToken(token: string | null, extra?: HeadersInit): HeadersInit {
   if (!token) return extra || {};
   return {
     ...(extra || {}),
@@ -19,10 +22,34 @@ function authHeaders(extra?: HeadersInit): HeadersInit {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const cognito = isCognitoEnabled();
+  let token = cognito ? await ensureValidToken() : null;
+  if (cognito && !token) {
+    clearStoredSession();
+    throw new Error("Session expired. Please sign in again.");
+  }
+
+  let res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: authHeaders(init?.headers),
+    headers: withToken(token, init?.headers),
   });
+
+  if (cognito && res.status === 401) {
+    token = await ensureValidToken(true);
+    if (!token) {
+      clearStoredSession();
+      throw new Error("Session expired. Please sign in again.");
+    }
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: withToken(token, init?.headers),
+    });
+    if (res.status === 401) {
+      clearStoredSession();
+      throw new Error("Session expired. Please sign in again.");
+    }
+  }
+
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {
@@ -48,7 +75,10 @@ export function formatINR(value: string | number | null | undefined): string {
 }
 
 export async function listBatches(): Promise<BatchRecord[]> {
-  return apiFetch<BatchRecord[]>("/api/v1/batches");
+  const list = await apiFetch<BatchRecord[]>("/api/v1/batches");
+  return [...list].sort((a, b) =>
+    (b.created_at || b.batch_id).localeCompare(a.created_at || a.batch_id)
+  );
 }
 
 export async function getBatchDetails(batchId: string): Promise<{
