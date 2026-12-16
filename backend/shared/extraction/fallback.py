@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 from pypdf import PdfReader
-
 from shared.config import get_settings, resolve_ocr_chain
 from shared.extraction.local_extractor import extract_invoice_locally
 from shared.extraction.textract_client import TextractClient

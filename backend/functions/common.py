@@ -7,7 +7,6 @@ from functools import lru_cache
 from typing import Any
 
 import boto3
-
 from shared.calculations import validate_invoice
 from shared.config import get_settings
 from shared.enrichment import enrich_invoice_with_groq

@@ -12,7 +12,6 @@ from typing import Any
 import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
-
 from shared.review import VersionConflictError
 from shared.schemas import BatchRecord, ExportJobRecord, InvoiceRecord
 

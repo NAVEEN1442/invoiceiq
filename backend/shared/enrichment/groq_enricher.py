@@ -18,7 +18,6 @@ import re
 from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
-
 from shared.schemas import AISuggestion, InvoiceRecord
 
 DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"

@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 from typing import Any
 
 import boto3
-
 from functions.common import (
     build_store_from_env,
     get_groq_api_key_from_secret,

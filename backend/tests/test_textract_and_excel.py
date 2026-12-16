@@ -4,7 +4,6 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from openpyxl import load_workbook
-
 from shared.calculations import validate_invoice
 from shared.export import generate_excel_workbook
 from shared.extraction import (

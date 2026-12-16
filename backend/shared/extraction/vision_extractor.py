@@ -19,7 +19,6 @@ from typing import Any
 import boto3
 from pydantic import BaseModel, ConfigDict, Field
 from pypdf import PdfReader
-
 from shared.config import get_settings
 from shared.gst import resolve_state_code
 from shared.schemas import (
@@ -166,7 +165,7 @@ def _to_invoice_record(
     for idx, li in enumerate(raw.line_items, start=1):
         if not li.description.strip():
             continue
-        qty = to_decimal(li.quantity, Decimal("1"))
+        qty = to_decimal(li.quantity, Decimal(1))
         unit_price = money(li.unit_price)
         discount = money(li.discount)
         taxable = money(li.taxable_value) if li.taxable_value not in (None, "", 0, "0") else money((qty * unit_price) - discount)

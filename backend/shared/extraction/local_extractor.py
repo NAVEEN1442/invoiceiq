@@ -128,7 +128,7 @@ def _parse_pdf_locally(
                             return ""
                         return str(row[idx] or "").replace("\n", " ").strip()
 
-                    qty = to_decimal(_cell("quantity"), Decimal("1"))
+                    qty = to_decimal(_cell("quantity"), Decimal(1))
                     unit_price = money(_cell("unit_price"))
                     discount = money(_cell("discount"))
                     taxable = money(_cell("taxable_value")) if _cell("taxable_value") else money((qty * unit_price) - discount)

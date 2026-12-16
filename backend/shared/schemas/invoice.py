@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Annotated, Any
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
-
 from shared.schemas.enums import (
     BatchStatus,
     FindingSeverity,
@@ -94,7 +93,7 @@ class LineItem(BaseModel):
     normalized_description: str | None = None
     expense_category: str | None = None
     hsn_sac: str | None = None
-    quantity: FlexibleDecimal = Decimal("1")
+    quantity: FlexibleDecimal = Decimal(1)
     unit: str | None = None
     unit_price: MoneyDecimal = Decimal("0.00")
     discount: MoneyDecimal = Decimal("0.00")

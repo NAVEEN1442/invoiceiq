@@ -245,7 +245,7 @@ def parse_expense_documents(
                 if not desc:
                     continue
 
-                qty = to_decimal(item_fields.get("QUANTITY", ("1", 1.0))[0], Decimal("1"))
+                qty = to_decimal(item_fields.get("QUANTITY", ("1", 1.0))[0], Decimal(1))
                 unit_price = money(item_fields.get("UNIT_PRICE", ("0", 1.0))[0])
                 discount = money(item_fields.get("DISCOUNT", ("0", 1.0))[0])
                 price_total = money(item_fields.get("PRICE", ("0", 1.0))[0])

@@ -12,7 +12,6 @@ from unittest.mock import MagicMock
 
 import yaml
 from botocore.exceptions import ClientError
-
 from functions.batch_manager.handler import lambda_handler as batch_handler
 from functions.excel_generator.handler import lambda_handler as excel_handler
 from functions.invoice_starter.handler import lambda_handler as starter_handler

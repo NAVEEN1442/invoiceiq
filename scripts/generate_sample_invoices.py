@@ -23,7 +23,6 @@ from reportlab.platypus import (  # noqa: E402
     Table,
     TableStyle,
 )
-
 from shared.gst import compute_gstin_checksum  # noqa: E402
 
 

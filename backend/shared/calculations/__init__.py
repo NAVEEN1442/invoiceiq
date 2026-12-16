@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from decimal import Decimal
-import re
 
 from shared.gst import GST_STATE_CODES, resolve_state_code, validate_gstin
 from shared.schemas import (
@@ -248,7 +248,7 @@ def validate_invoice(invoice: InvoiceRecord) -> InvoiceRecord:
                 )
 
             if item.gst_rate is not None and item.taxable_value > 0:
-                expected_line_gst = (item.taxable_value * item.gst_rate / Decimal("100"))
+                expected_line_gst = (item.taxable_value * item.gst_rate / Decimal(100))
                 actual_line_gst = item.cgst + item.sgst + item.igst
                 if abs(expected_line_gst - actual_line_gst) > AMOUNT_TOLERANCE:
                     findings.append(

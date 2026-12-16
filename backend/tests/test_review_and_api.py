@@ -4,10 +4,9 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from api.app import create_app
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
-
-from api.app import create_app
 from shared.calculations import summarize_exceptions, validate_invoice
 from shared.gst import compute_gstin_checksum
 from shared.schemas import (
@@ -49,7 +48,7 @@ def test_extended_validation_rules_and_exception_summary() -> None:
                 line_item_id="LINE-001",
                 description="Widget",
                 hsn_sac="12A",  # Invalid HSN/SAC
-                quantity=Decimal("1"),
+                quantity=Decimal(1),
                 unit_price=Decimal("1000.00"),
                 taxable_value=Decimal("1000.00"),
                 cgst=Decimal("90.00"),
