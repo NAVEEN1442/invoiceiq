@@ -34,6 +34,7 @@ parameters:
 variables:
   AWS_REGION: "us-east-1"
   STACK_NAME: "invoiceiq-${{ parameters.environment }}"
+  SAM_CLI_TELEMETRY: "0"
   # Configure these secret/pipeline variables in Azure DevOps (Pipeline -> Variables):
   # - AWS_ACCESS_KEY_ID (secret)
   # - AWS_SECRET_ACCESS_KEY (secret)
@@ -104,7 +105,7 @@ stages:
           - script: |
               set -euo pipefail
               cd infrastructure
-              sam build --use-container
+              sam build
 
               S3_ARGS=(--resolve-s3)
               if [ -n "${SAM_ARTIFACTS_BUCKET:-}" ] && [ "${SAM_ARTIFACTS_BUCKET}" != '$(SAM_ARTIFACTS_BUCKET)' ]; then
