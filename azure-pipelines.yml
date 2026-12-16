@@ -35,6 +35,8 @@ variables:
   AWS_REGION: "us-east-1"
   STACK_NAME: "invoiceiq-${{ parameters.environment }}"
   SAM_CLI_TELEMETRY: "0"
+  PIP_DEFAULT_TIMEOUT: "120"
+  PIP_RETRIES: "10"
   # Configure these secret/pipeline variables in Azure DevOps (Pipeline -> Variables):
   # - AWS_ACCESS_KEY_ID (secret)
   # - AWS_SECRET_ACCESS_KEY (secret)
@@ -56,8 +58,8 @@ stages:
               versionSpec: "3.13"
 
           - script: |
-              python -m pip install --upgrade pip
-              pip install -e ".[dev]"
+              set -euo pipefail
+              python -m pip install -e ".[dev]" || (sleep 5 && python -m pip install -e ".[dev]")
               python scripts/generate_sample_invoices.py
               python -m pytest -v
               python -m ruff check backend scripts
@@ -74,6 +76,7 @@ stages:
               versionSpec: "22.x"
 
           - script: |
+              set -euo pipefail
               cd frontend
               npm ci
               npm run build
@@ -98,10 +101,12 @@ stages:
               versionSpec: "22.x"
 
           - script: |
-              python -m pip install --upgrade pip wheel setuptools
-              python -m pip install awscli aws-sam-cli
+              set -euo pipefail
+              python -m pip install wheel setuptools aws-sam-cli || (sleep 5 && python -m pip install wheel setuptools aws-sam-cli)
+              command -v aws >/dev/null 2>&1 || python -m pip install awscli
               python --version
               pip --version
+              aws --version
               sam --version
             displayName: "Install AWS CLI & SAM CLI"
 
