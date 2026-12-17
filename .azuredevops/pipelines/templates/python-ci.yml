@@ -19,24 +19,26 @@ steps:
   - script: |
       set -euo pipefail
       sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
+      echo "precedence ::ffff:0:0/96  100" | sudo tee -a /etc/gai.conf >/dev/null 2>&1 || true
 
       export UV_CACHE_DIR="$(Pipeline.Workspace)/.cache/py/uv"
       export PIP_CACHE_DIR="$(Pipeline.Workspace)/.cache/py/pip"
       mkdir -p "$UV_CACHE_DIR" "$PIP_CACHE_DIR"
 
-      # Prevent Azure NAT gateway SNAT drops and 20-minute dead-socket hangs
+      # Prevent Azure NAT gateway SNAT drops, IPv6 DNS hangs, and long dead-socket stalls
+      export UV_NATIVE_TLS=true
       export UV_CONCURRENT_DOWNLOADS=4
-      export UV_HTTP_TIMEOUT=20
+      export UV_HTTP_TIMEOUT=30
       export UV_HTTP_RETRIES=3
-      export PIP_DEFAULT_TIMEOUT=20
+      export PIP_DEFAULT_TIMEOUT=30
       export PIP_RETRIES=3
 
       install_deps() {
         if command -v uv >/dev/null 2>&1 || timeout 30 curl --ipv4 --max-time 20 --retry 3 -fsSL https://astral.sh/uv/install.sh | sh; then
           export PATH="$HOME/.local/bin:$PATH"
-          timeout 180 uv pip install --python "$(which python)" -e ".[dev]" && return 0
+          timeout 180 uv pip install --python "$(which python)" --no-build-isolation -e ".[dev]" && return 0
         fi
-        timeout 240 python -m pip install -e ".[dev]"
+        timeout 240 python -m pip install --no-build-isolation --prefer-binary -e ".[dev]"
       }
 
       echo "=== Installing Python dependencies ($(date -u +%H:%M:%SZ)) ==="
