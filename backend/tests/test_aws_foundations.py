@@ -151,6 +151,14 @@ def test_sam_template_and_asl_structure() -> None:
     dist_cfg = resources["FrontendDistribution"]["Properties"]["DistributionConfig"]
     assert dist_cfg["DefaultCacheBehavior"]["ViewerProtocolPolicy"] == "redirect-to-https"
     assert "ResponseHeadersPolicyId" in dist_cfg["DefaultCacheBehavior"]
+    behavior_paths = {b["PathPattern"]: b for b in dist_cfg.get("CacheBehaviors", [])}
+    assert "/api/*" in behavior_paths
+    assert "/auth/*" in behavior_paths
+    assert "SessionsTable" in resources
+    assert resources["SessionsTable"]["Properties"]["SSESpecification"]["SSEEnabled"] is True
+    assert resources["SessionsTable"]["Properties"]["TimeToLiveSpecification"]["Enabled"] is True
+    assert resources["UserPoolBffClient"]["Properties"]["GenerateSecret"] is True
+    assert resources["UserPoolBffClient"]["Properties"]["EnableTokenRevocation"] is True
     policy_stmt = resources["FrontendBucketPolicy"]["Properties"]["PolicyDocument"]["Statement"][0]
     assert policy_stmt["Principal"]["Service"] == "cloudfront.amazonaws.com"
     assert "AWS:SourceArn" in policy_stmt["Condition"]["StringEquals"]
@@ -189,6 +197,8 @@ def test_sam_template_and_asl_structure() -> None:
     if backend_dir not in sys.path:
         sys.path.insert(0, backend_dir)
     for name in (
+        "SessionAuthorizerFunction",
+        "AuthBffFunction",
         "BatchManagerFunction",
         "BatchFinalizerFunction",
         "InvoiceStarterFunction",
@@ -451,6 +461,8 @@ def test_lambda_handlers_import_without_dev_only_packages() -> None:
         "import sys; "
         "sys.modules.update({'pdfplumber': None, 'fitz': None, 'fastapi': None, 'uvicorn': None}); "
         "import functions.batch_manager.handler, "
+        "functions.auth_bff.handler, "
+        "functions.session_authorizer.handler, "
         "functions.invoice_starter.handler, "
         "functions.textract_completion.handler, "
         "functions.review_manager.handler, "
@@ -464,3 +476,230 @@ def test_lambda_handlers_import_without_dev_only_packages() -> None:
         check=False,
     )
     assert res.returncode == 0, f"Lambda cold-start import failed: {res.stderr}"
+
+
+def _make_jwt(payload: dict[str, Any]) -> str:
+    import base64
+
+    header = base64.urlsafe_b64encode(b'{"alg":"RS256"}').decode().rstrip("=")
+    body = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
+    return f"{header}.{body}.sig"
+
+
+class _InMemorySessionsTable:
+    def __init__(self) -> None:
+        self.items: dict[str, dict[str, Any]] = {}
+
+    def put_item(self, *, Item: dict[str, Any]) -> None:
+        self.items[Item["session_id"]] = dict(Item)
+
+    def get_item(self, *, Key: dict[str, str]) -> dict[str, Any]:
+        item = self.items.get(Key["session_id"])
+        return {"Item": dict(item)} if item else {}
+
+    def delete_item(self, *, Key: dict[str, str]) -> None:
+        self.items.pop(Key["session_id"], None)
+
+    def update_item(
+        self,
+        *,
+        Key: dict[str, str],
+        UpdateExpression: str,
+        ExpressionAttributeValues: dict[str, Any],
+    ) -> None:
+        item = self.items[Key["session_id"]]
+        mapping = {
+            ":id": "id_token",
+            ":acc": "access_token",
+            ":ref": "refresh_token",
+            ":texp": "token_expires_at",
+            ":now": "last_seen_at",
+            ":idle": "idle_expires_at",
+        }
+        for placeholder, attr in mapping.items():
+            if placeholder in ExpressionAttributeValues:
+                item[attr] = ExpressionAttributeValues[placeholder]
+
+
+def test_bff_httponly_cookie_session_csrf_and_refresh(monkeypatch: Any) -> None:
+    from functions.auth_bff.handler import lambda_handler as auth_handler
+    from functions.common import get_tenant_id
+    from functions.session_authorizer.handler import lambda_handler as authorizer_handler
+    from functions.session_security import hash_session_id
+
+    monkeypatch.setenv("COGNITO_CLIENT_ID", "bff-client-123")
+    monkeypatch.setenv("ENVIRONMENT", "dev")
+
+    sessions = _InMemorySessionsTable()
+    now_box = [1_700_000_000]
+    cognito = MagicMock()
+
+    id_tok_1 = _make_jwt(
+        {
+            "sub": "user-sub-1",
+            "email": "exec@company.in",
+            "custom:tenant_id": "TENANT_CORP",
+            "exp": now_box[0] + 3600,
+        }
+    )
+    id_tok_2 = _make_jwt(
+        {
+            "sub": "user-sub-1",
+            "email": "exec@company.in",
+            "custom:tenant_id": "TENANT_CORP",
+            "exp": now_box[0] + 7200,
+        }
+    )
+
+    # 1. Challenge flow: temporary password -> NEW_PASSWORD_REQUIRED -> permanent password
+    cognito.initiate_auth.return_value = {
+        "ChallengeName": "NEW_PASSWORD_REQUIRED",
+        "Session": "cognito-temp-session",
+    }
+    cognito.respond_to_auth_challenge.return_value = {
+        "AuthenticationResult": {
+            "IdToken": id_tok_1,
+            "AccessToken": "acc-1",
+            "RefreshToken": "ref-1",
+        }
+    }
+
+    login_challenge = auth_handler(
+        {
+            "requestContext": {"http": {"method": "POST", "path": "/auth/login"}},
+            "headers": {"x-forwarded-proto": "https"},
+            "body": json.dumps({"email": "exec@company.in", "password": "TempPassword1!"}),
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert login_challenge["statusCode"] == 200
+    chal_body = json.loads(login_challenge["body"])
+    assert chal_body["status"] == "NEW_PASSWORD_REQUIRED"
+    assert "cookies" not in login_challenge
+
+    new_pw_res = auth_handler(
+        {
+            "requestContext": {"http": {"method": "POST", "path": "/auth/new-password"}},
+            "headers": {"x-forwarded-proto": "https"},
+            "body": json.dumps({"challenge_id": chal_body["challenge_id"], "new_password": "StrongPassword#99"}),
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert new_pw_res["statusCode"] == 200
+    auth_body = json.loads(new_pw_res["body"])
+    assert auth_body["signed_in"] is True
+    assert "IdToken" not in new_pw_res["body"]
+    assert "RefreshToken" not in new_pw_res["body"]
+
+    # Cookie must use __Host- prefix, HttpOnly, Secure, SameSite=Lax, Path=/ and DynamoDB stores SHA-256 hash
+    cookies = new_pw_res["cookies"]
+    sid_cookie = next(c for c in cookies if c.startswith("__Host-invoiceiq_sid="))
+    assert "HttpOnly;" in sid_cookie
+    assert "Secure;" in sid_cookie
+    assert "SameSite=Lax;" in sid_cookie
+    assert "Path=/;" in sid_cookie
+    raw_sid = sid_cookie.split("=", 1)[1].split(";", 1)[0]
+    assert raw_sid not in sessions.items
+    assert hash_session_id(raw_sid) in sessions.items
+
+    cookie_pair = f"__Host-invoiceiq_sid={raw_sid}"
+    csrf_token = auth_body["csrf_token"]
+
+    # 2. Authorizer allows safe GET with cookie and injects Lambda claims context
+    get_auth = authorizer_handler(
+        {
+            "cookies": [cookie_pair],
+            "requestContext": {"http": {"method": "GET", "path": "/api/v1/batches"}},
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert get_auth["isAuthorized"] is True
+    assert get_auth["context"]["custom:tenant_id"] == "TENANT_CORP"
+    assert get_tenant_id({"requestContext": {"authorizer": {"lambda": get_auth["context"]}}}) == "TENANT#TENANT_CORP"
+
+    # 3. Authorizer blocks mutating POST without/wrong X-CSRF-Token, allows with matching token
+    no_csrf = authorizer_handler(
+        {
+            "cookies": [cookie_pair],
+            "requestContext": {"http": {"method": "POST", "path": "/api/v1/batches"}},
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert no_csrf["isAuthorized"] is False
+
+    with_csrf = authorizer_handler(
+        {
+            "cookies": [cookie_pair],
+            "headers": {"X-CSRF-Token": csrf_token},
+            "requestContext": {"http": {"method": "POST", "path": "/api/v1/batches"}},
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert with_csrf["isAuthorized"] is True
+
+    # 4. Transparent server-side Cognito token refresh when ID token nears expiry
+    now_box[0] += 3580  # within 60s skew of initial 3600s exp
+    cognito.initiate_auth.return_value = {
+        "AuthenticationResult": {
+            "IdToken": id_tok_2,
+            "AccessToken": "acc-2",
+            "RefreshToken": "ref-2",
+        }
+    }
+    refreshed_auth = authorizer_handler(
+        {
+            "cookies": [cookie_pair],
+            "requestContext": {"http": {"method": "GET", "path": "/api/v1/batches"}},
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert refreshed_auth["isAuthorized"] is True
+    assert sessions.items[hash_session_id(raw_sid)]["refresh_token"] == "ref-2"
+
+    # 5. Logout verifies CSRF, revokes Cognito token, deletes session, and expires cookies
+    bad_logout = auth_handler(
+        {
+            "cookies": [cookie_pair],
+            "requestContext": {"http": {"method": "POST", "path": "/auth/logout"}},
+            "headers": {"x-forwarded-proto": "https"},
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert bad_logout["statusCode"] == 403
+
+    good_logout = auth_handler(
+        {
+            "cookies": [cookie_pair],
+            "requestContext": {"http": {"method": "POST", "path": "/auth/logout"}},
+            "headers": {"x-forwarded-proto": "https", "x-csrf-token": csrf_token},
+        },
+        sessions_table=sessions,
+        cognito_client=cognito,
+        client_secret="top-secret",
+        now_fn=lambda: now_box[0],
+    )
+    assert good_logout["statusCode"] == 200
+    assert hash_session_id(raw_sid) not in sessions.items
+    assert cognito.revoke_token.called
+    assert any("Max-Age=0" in c for c in good_logout["cookies"])

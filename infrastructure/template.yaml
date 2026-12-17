@@ -178,8 +178,25 @@ Resources:
         AttributeName: expires_at
         Enabled: true
 
+  SessionsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub invoiceiq-sessions-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: session_id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: session_id
+          KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+
   # ---------------------------------------------------------------------------
-  # Cognito User Pool, Hosted UI Domain & HTTP API Gateway with JWT Authorizer
+  # Cognito User Pool, Confidential BFF Client, Hosted UI Domain & HTTP API
   # ---------------------------------------------------------------------------
   UserPool:
     Type: AWS::Cognito::UserPool
@@ -223,23 +240,44 @@ Resources:
         - ALLOW_REFRESH_TOKEN_AUTH
         - ALLOW_USER_PASSWORD_AUTH
 
+  UserPoolBffClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub invoiceiq-bff-client-${Environment}
+      UserPoolId: !Ref UserPool
+      GenerateSecret: true
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      RefreshTokenValidity: 7
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+
   InvoiceIQHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
       CorsConfiguration:
         AllowOrigins: [!Ref AllowedCorsOrigin]
-        AllowHeaders: [Authorization, Content-Type, X-Tenant-Id]
+        AllowHeaders: [Authorization, Content-Type, X-Tenant-Id, X-CSRF-Token]
         AllowMethods: [GET, POST, PATCH, OPTIONS]
       Auth:
-        DefaultAuthorizer: CognitoJwtAuthorizer
+        DefaultAuthorizer: SessionCookieAuthorizer
         Authorizers:
-          CognitoJwtAuthorizer:
-            IdentitySource: $request.header.Authorization
-            JwtConfiguration:
-              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}
-              audience:
-                - !Ref UserPoolClient
+          SessionCookieAuthorizer:
+            FunctionArn: !GetAtt SessionAuthorizerFunction.Arn
+            AuthorizerPayloadFormatVersion: "2.0"
+            EnableSimpleResponses: true
+            Identity:
+              Headers:
+                - Cookie
+              ReauthorizeEvery: 0
 
   # ---------------------------------------------------------------------------
   # Asynchronous Textract Callback Messaging (SNS -> SQS + DLQ)
@@ -324,6 +362,88 @@ Resources:
   # ---------------------------------------------------------------------------
   # Lambda Functions (Least-Privilege IAM per Function)
   # ---------------------------------------------------------------------------
+  SessionAuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-session-authorizer-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.session_authorizer.handler.lambda_handler
+      Timeout: 10
+      MemorySize: 256
+      Environment:
+        Variables:
+          SESSIONS_TABLE: !Ref SessionsTable
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolBffClient
+          SESSION_TTL_SECONDS: "604800"
+          SESSION_IDLE_TIMEOUT_SECONDS: "28800"
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SessionsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:DescribeUserPoolClient
+              Resource: !GetAtt UserPool.Arn
+
+  AuthBffFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub invoiceiq-auth-bff-${Environment}
+      CodeUri: ../backend/
+      Handler: functions.auth_bff.handler.lambda_handler
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          SESSIONS_TABLE: !Ref SessionsTable
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolBffClient
+          SESSION_TTL_SECONDS: "604800"
+          SESSION_IDLE_TIMEOUT_SECONDS: "28800"
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SessionsTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - cognito-idp:DescribeUserPoolClient
+                - cognito-idp:RevokeToken
+              Resource: !GetAtt UserPool.Arn
+      Events:
+        AuthLogin:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /auth/login
+            Method: POST
+            Auth:
+              Authorizer: NONE
+        AuthNewPassword:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /auth/new-password
+            Method: POST
+            Auth:
+              Authorizer: NONE
+        AuthMe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /auth/me
+            Method: GET
+            Auth:
+              Authorizer: NONE
+        AuthLogout:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref InvoiceIQHttpApi
+            Path: /auth/logout
+            Method: POST
+            Auth:
+              Authorizer: NONE
+
   BatchManagerFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -655,6 +775,30 @@ Resources:
             OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ""
+          - Id: ApiGatewayOrigin
+            DomainName: !Sub ${InvoiceIQHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+            CustomOriginConfig:
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols:
+                - TLSv1.2
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: ApiGatewayOrigin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - PathPattern: /auth/*
+            TargetOriginId: ApiGatewayOrigin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
         DefaultCacheBehavior:
           TargetOriginId: FrontendS3Origin
           ViewerProtocolPolicy: redirect-to-https
@@ -666,13 +810,6 @@ Resources:
           FunctionAssociations:
             - EventType: viewer-request
               FunctionARN: !GetAtt FrontendUriRewriteFunction.FunctionARN
-        CustomErrorResponses:
-          - ErrorCode: 403
-            ResponseCode: 404
-            ResponsePagePath: /404.html
-          - ErrorCode: 404
-            ResponseCode: 404
-            ResponsePagePath: /404.html
         ViewerCertificate:
           CloudFrontDefaultCertificate: true
 
@@ -697,6 +834,18 @@ Resources:
   # ---------------------------------------------------------------------------
   # CloudWatch Log Retention, DLQ Alarm, Dashboard & AWS Budget Alert
   # ---------------------------------------------------------------------------
+  SessionAuthorizerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-session-authorizer-${Environment}
+      RetentionInDays: 30
+
+  AuthBffLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/invoiceiq-auth-bff-${Environment}
+      RetentionInDays: 30
+
   BatchManagerLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -839,6 +988,9 @@ Outputs:
   UserPoolClientId:
     Description: Cognito App Client ID
     Value: !Ref UserPoolClient
+  UserPoolBffClientId:
+    Description: Confidential Cognito BFF App Client ID
+    Value: !Ref UserPoolBffClient
   CognitoHostedUiDomain:
     Description: Cognito Hosted UI domain for NEXT_PUBLIC_COGNITO_DOMAIN
     Value: !Sub https://invoiceiq-${Environment}-${AWS::AccountId}.auth.${AWS::Region}.amazoncognito.com

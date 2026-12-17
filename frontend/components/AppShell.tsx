@@ -17,9 +17,8 @@ import { AuthBar } from "@/components/AuthBar";
 import { CognitoLoginScreen } from "@/components/CognitoLoginScreen";
 import { ToastProvider } from "@/components/ToastProvider";
 import {
-  ensureValidToken,
+  checkAuthSession,
   getAuthUserState,
-  handleCognitoCallbackIfPresent,
   isCognitoEnabled,
   subscribeAuthChange,
 } from "@/lib/auth";
@@ -55,14 +54,8 @@ function ShellContent({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        await handleCognitoCallbackIfPresent();
-        const state = getAuthUserState();
-        if (state.signedIn) {
-          const valid = await ensureValidToken();
-          if (active) setSignedIn(Boolean(valid));
-        } else if (active) {
-          setSignedIn(false);
-        }
+        const state = await checkAuthSession();
+        if (active) setSignedIn(state.signedIn);
       } finally {
         if (active) setAuthReady(true);
       }

@@ -1,6 +1,7 @@
 import {
-  clearStoredSession,
-  ensureValidToken,
+  API_BASE,
+  clearClientAuthState,
+  getCsrfToken,
   isCognitoEnabled,
 } from "./auth";
 import type {
@@ -10,44 +11,34 @@ import type {
   InvoiceRecord,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+export { API_BASE };
 
-function withToken(token: string | null, extra?: HeadersInit): HeadersInit {
-  if (!token) return extra || {};
-  return {
-    ...(extra || {}),
-    Authorization: `Bearer ${token}`,
-  };
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function buildHeaders(method: string, extra?: HeadersInit): HeadersInit {
+  const headers = new Headers(extra);
+  if (isCognitoEnabled() && !SAFE_METHODS.has(method.toUpperCase())) {
+    const csrf = getCsrfToken();
+    if (csrf) {
+      headers.set("X-CSRF-Token", csrf);
+    }
+  }
+  return headers;
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const cognito = isCognitoEnabled();
-  let token = cognito ? await ensureValidToken() : null;
-  if (cognito && !token) {
-    clearStoredSession();
-    throw new Error("Session expired. Please sign in again.");
-  }
+  const method = (init?.method || "GET").toUpperCase();
 
-  let res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: withToken(token, init?.headers),
+    credentials: cognito ? "include" : "same-origin",
+    headers: buildHeaders(method, init?.headers),
   });
 
   if (cognito && res.status === 401) {
-    token = await ensureValidToken(true);
-    if (!token) {
-      clearStoredSession();
-      throw new Error("Session expired. Please sign in again.");
-    }
-    res = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: withToken(token, init?.headers),
-    });
-    if (res.status === 401) {
-      clearStoredSession();
-      throw new Error("Session expired. Please sign in again.");
-    }
+    clearClientAuthState();
+    throw new Error("Session expired. Please sign in again.");
   }
 
   if (!res.ok) {

@@ -65,11 +65,13 @@ jobs:
           COGNITO_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='CognitoHostedUiDomain'].OutputValue" --output text)
           COGNITO_CLIENT_ID=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='UserPoolClientId'].OutputValue" --output text)
           if [ -n "$CF_DOMAIN" ] && [ "$CF_DOMAIN" != "None" ]; then
+            FRONTEND_API_URL=""
             REDIRECT_URI="https://${CF_DOMAIN}/"
           else
+            FRONTEND_API_URL="$API_URL"
             REDIRECT_URI="http://localhost:3000/"
           fi
-          echo "api_url=$API_URL" >> "$GITHUB_OUTPUT"
+          echo "api_url=$FRONTEND_API_URL" >> "$GITHUB_OUTPUT"
           echo "frontend_bucket=$FRONTEND_BUCKET" >> "$GITHUB_OUTPUT"
           echo "cf_dist_id=$CF_DIST_ID" >> "$GITHUB_OUTPUT"
           echo "user_pool_id=$USER_POOL_ID" >> "$GITHUB_OUTPUT"

@@ -238,14 +238,17 @@ stages:
               CF_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomainName'].OutputValue" --output text)
 
               if [ -n "$CF_DOMAIN" ] && [ "$CF_DOMAIN" != "None" ]; then
+                # CloudFront serves /, /auth/*, and /api/* on the same origin for HttpOnly SameSite=Lax cookies
+                FRONTEND_API_URL=""
                 REDIRECT_URI="https://${CF_DOMAIN}/"
               else
+                FRONTEND_API_URL="$API_URL"
                 REDIRECT_URI="http://localhost:3000/"
               fi
 
               cd frontend
               npm ci
-              NEXT_PUBLIC_API_URL="$API_URL" \
+              NEXT_PUBLIC_API_URL="$FRONTEND_API_URL" \
               NEXT_PUBLIC_AUTH_MODE="cognito" \
               NEXT_PUBLIC_COGNITO_USER_POOL_ID="$USER_POOL_ID" \
               NEXT_PUBLIC_COGNITO_DOMAIN="$COGNITO_DOMAIN" \
