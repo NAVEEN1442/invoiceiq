@@ -1,266 +1,199 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3200.909916666667 1250.1999999999998" width="3200.909916666667" height="1250.1999999999998" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
-  text { font-family: 'Inter', system-ui, sans-serif; }
-  svg {
-    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
-    --_text:          var(--fg);
-    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
-    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
-    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
-    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
-    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
-    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
-    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
-    --_group-fill:    var(--bg);
-    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
-    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
-    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
-  }
-</style>
-<defs>
-  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
-    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
-  </marker>
-  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
-    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
-  </marker>
-</defs>
-<polyline class="edge" data-from="Client" data-to="Cognito" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sign in PKCE" points="193.61133333333274,76.9 193.61133333333274,540.2 162.4920000000001,540.2 162.49200000000002,620.5" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Client" data-to="ApiGw" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="HTTPS + Bearer JWT" points="336.8513333333327,76.9 336.8513333333327,88.9 859.7498333333331,88.9 859.7498333333332,169.2" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ApiGw" data-to="BatchMgr" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Batches, Uploads, Status, Source" points="943.7815833333332,206.10000000000002 943.7815833333332,242.10000000000002 1342.9365,242.10000000000002 1342.9365000000003,328.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ApiGw" data-to="ReviewMgr" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="PATCH, Approve, Reject, Complete" points="859.7498333333332,206.10000000000002 859.7498333333332,242.10000000000002 871.3297499999999,242.10000000000002 871.32975,328.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ApiGw" data-to="ExcelGen" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Draft/Final Exports, Download" points="775.7180833333332,206.10000000000002 775.7180833333332,310.40000000000003 498.3839166666661,310.40000000000003 498.38391666666615,547.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="BatchMgr" data-to="S3Docs" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Presigned PUT / GET" points="1280.788166666667,365.3 1280.788166666667,383.30000000000007 1036.9435,383.30000000000007 1036.9435,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Client" data-to="S3Docs" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Direct S3 PUT Upload" points="265.2313333333327,76.9 265.2313333333327,608.5 294.984,608.5 294.984,781.9999999999999 940.7091666666668,781.9999999999999 940.7091666666668,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="BatchMgr" data-to="DdbBatches" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Create/Read Batch &amp; Stubs" points="1311.8623333333335,365.3 1311.8623333333335,395.30000000000007 1160.3658000000003,395.30000000000007 1160.3658000000003,451.6000000000001 847.3291666666668,451.6000000000001 847.3291666666668,709.0999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="BatchMgr" data-to="DdbInvoices" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Save/Read Invoices" points="1342.9365000000003,365.3 1342.9365000000003,419.30000000000007 1336.8661000000002,419.30000000000007 1336.8661000000002,652.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="BatchMgr" data-to="Sfn" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="StartExecution" points="1374.0106666666668,365.3 1374.0106666666668,419.30000000000007 1479.3718000000001,419.30000000000007 1479.3718000000001,487.6000000000001 1636.8729333333329,487.6000000000001 1636.8729333333329,499.6000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Sfn" data-to="Starter" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Invoke w/ TaskToken" points="1706.6404333333328,536.5 1706.6404333333328,652.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Starter" data-to="S3Docs" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Check PDF pages &lt;= 20" points="1629.4629333333328,689.6999999999999 1629.4629333333328,725.6999999999999 1512.3555000000003,725.6999999999999 1512.3555000000003,769.9999999999999 1085.0606666666667,769.9999999999999 1085.0606666666667,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Starter" data-to="Textract" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="StartExpenseAnalysis" points="1783.8179333333328,689.6999999999999 1783.8179333333328,701.6999999999999 2059.934683333333,701.6999999999999 2059.934683333333,745.9999999999999 2480.268933333333,745.9999999999999 2480.268933333333,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Starter" data-to="DdbJobs" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Save job_id -&gt; task_token" points="1706.6404333333328,689.6999999999999 1706.6404333333328,737.6999999999999 1737.056683333333,737.6999999999999 1737.056683333333,793.9999999999999 2157.390933333333,793.9999999999999 2157.390933333333,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Textract" data-to="SNS" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Completion Event" points="2527.7685999999994,830.8999999999999 2527.7685999999994,935.1999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="SNS" data-to="SQS" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="2527.7685999999994,972.0999999999998 2527.7685999999994,1008.0999999999998 2573.314433333333,1008.0999999999998 2573.314433333333,1020.0999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="SQS" data-to="DLQ" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Max 3 retries" points="2604.0180999999993,1056.9999999999998 2604.0180999999993,1173.2999999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="SQS" data-to="Completion" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Trigger" points="2634.7217666666666,1020.0999999999998 2634.7217666666666,1008.0999999999998 3101.170916666667,1008.0999999999998 3101.170916666667,286.4000000000001 2424.632583333333,286.4000000000001 2424.632583333333,274.4000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="DdbJobs" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Claim job atomically" points="2382.8975833333334,274.4000000000001 2382.8975833333334,310.4000000000001 2769.3592499999995,310.4000000000001 2769.3592499999995,757.9999999999999 2257.330266666667,757.9999999999999 2257.330266666667,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="Textract" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="GetExpenseAnalysis (NextToken)" points="2403.7650833333337,274.4000000000001 2403.7650833333337,298.4000000000001 3001.4532499999996,298.4000000000001 3001.4532499999996,769.9999999999999 2575.268266666666,769.9999999999999 2575.268266666666,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="S3Docs" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Archive raw JSON" points="2278.5600833333338,274.4000000000001 2278.5600833333338,334.4000000000001 1983.0872500000003,334.4000000000001 1983.0872500000003,669.4 2128.0046833333327,669.4 2128.0046833333327,781.9999999999999 1133.1778333333334,781.9999999999999 1133.1778333333334,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="Secrets" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Read API key" points="2299.427583333333,274.4000000000001 2299.427583333333,346.4000000000001 2104.72325,346.4000000000001 2104.72325,426.7000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="Groq" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Normalized items only" points="2320.2950833333334,274.4000000000001 2320.2950833333334,346.4000000000001 2376.9662499999995,346.4000000000001 2376.9662499999995,426.7000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="DdbInvoices" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Save InvoiceRecord" points="2341.1625833333337,274.4000000000001 2341.1625833333337,334.4000000000001 2592.0732499999995,334.4000000000001 2592.0732499999995,475.6000000000001 1409.1303,475.6000000000001 1409.1303,652.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="DdbBatches" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Increment counters" points="2257.6925833333335,274.4000000000001 2257.6925833333335,322.4000000000001 1797.756,322.4000000000001 1797.756,463.6000000000001 900.3863333333334,463.6000000000001 900.3863333333334,709.0999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Completion" data-to="Sfn" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="SendTaskSuccess" points="2362.030083333333,274.4000000000001 2362.030083333333,322.4000000000001 2708.54525,322.4000000000001 2708.54525,487.6000000000001 1776.407933333333,487.6000000000001 1776.407933333333,499.6000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="Sfn" data-to="BatchMgr" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="FinalizeBatch (Duplicate check)" points="1706.6404333333328,499.6000000000001 1706.6404333333328,487.6000000000001 1648.9295,487.6000000000001 1648.9295,407.30000000000007 1405.0848333333336,407.30000000000007 1405.0848333333336,365.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ReviewMgr" data-to="DdbInvoices" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Optimistic lock PATCH (version)" points="903.6389166666667,365.3 903.6389166666667,395.30000000000007 943.36275,395.30000000000007 943.36275,439.6000000000001 1264.6019000000001,439.6000000000001 1264.6019000000001,652.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ReviewMgr" data-to="DdbBatches" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Update review status" points="839.0205833333333,365.3 839.0205833333333,407.30000000000007 794.272,407.30000000000007 794.2720000000002,709.0999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ExcelGen" data-to="DdbBatches" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Read batch &amp; invoices" points="478.9984166666661,584.5 478.9984166666661,652.8 448.484,652.8 448.484,697.0999999999999 688.1576666666667,697.0999999999999 688.1576666666667,709.0999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ExcelGen" data-to="DdbInvoices" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Read invoices" points="556.5404166666661,584.5 556.5404166666661,596.5 690,596.5 690,640.8 1192.3377000000003,640.8 1192.3377000000003,652.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ExcelGen" data-to="DdbBatches" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Save ExportJobRecord" points="517.7694166666661,584.5 517.7694166666661,628.8 578.3960000000002,628.8 578.3960000000002,685.0999999999999 741.2148333333334,685.0999999999999 741.2148333333334,709.0999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<polyline class="edge" data-from="ExcelGen" data-to="S3Docs" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Upload .xlsx &amp; Presigned GET" points="440.22741666666616,584.5 440.22741666666616,652.8 380.984,652.8 380.984,769.9999999999999 988.8263333333334,769.9999999999999 988.8263333333334,793.9999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
-<g class="edge-label" data-from="Client" data-to="Cognito" data-label="Sign in PKCE">
-  <rect x="122.4920000000001" y="547.2" width="79.42599999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="162.2050000000001" y="562.35" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sign in PKCE</text>
-</g>
-<g class="edge-label" data-from="Client" data-to="ApiGw" data-label="HTTPS + Bearer JWT">
-  <rect x="798.2498333333331" y="95.9" width="122.19399999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="859.346833333333" y="111.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">HTTPS + Bearer JWT</text>
-</g>
-<g class="edge-label" data-from="ApiGw" data-to="BatchMgr" data-label="Batches, Uploads, Status, Source">
-  <rect x="1255.9365" y="261.1" width="173.87199999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1342.8725" y="276.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Batches, Uploads, Status, Source</text>
-</g>
-<g class="edge-label" data-from="ApiGw" data-to="ReviewMgr" data-label="PATCH, Approve, Reject, Complete">
-  <rect x="781.3297499999999" y="249.1" width="179.81199999999998" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="871.2357499999998" y="264.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">PATCH, Approve, Reject, Complete</text>
-</g>
-<g class="edge-label" data-from="ApiGw" data-to="ExcelGen" data-label="Draft/Final Exports, Download">
-  <rect x="419.3839166666661" y="474.30000000000007" width="157.24" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="498.0039166666661" y="489.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Draft/Final Exports, Download</text>
-</g>
-<g class="edge-label" data-from="BatchMgr" data-to="S3Docs" data-label="Presigned PUT / GET">
-  <rect x="977.4435000000001" y="720.6999999999999" width="118.63000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1036.7585000000001" y="735.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Presigned PUT / GET</text>
-</g>
-<g class="edge-label" data-from="Client" data-to="S3Docs" data-label="Direct S3 PUT Upload">
-  <rect x="234.98399999999998" y="700.4" width="119.22400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="294.596" y="715.55" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Direct S3 PUT Upload</text>
-</g>
-<g class="edge-label" data-from="BatchMgr" data-to="DdbBatches" data-label="Create/Read Batch &amp; Stubs">
-  <rect x="1088.3658000000003" y="402.30000000000007" width="143.57800000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1160.1548000000003" y="417.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Create/Read Batch &amp; Stubs</text>
-</g>
-<g class="edge-label" data-from="BatchMgr" data-to="DdbInvoices" data-label="Save/Read Invoices">
-  <rect x="1280.3661000000002" y="426.30000000000007" width="112.69000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1336.7111000000002" y="441.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Save/Read Invoices</text>
-</g>
-<g class="edge-label" data-from="BatchMgr" data-to="Sfn" data-label="StartExecution">
-  <rect x="1435.3718000000001" y="426.30000000000007" width="87.74200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1479.2428000000002" y="441.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">StartExecution</text>
-</g>
-<g class="edge-label" data-from="Sfn" data-to="Starter" data-label="Invoke w/ TaskToken">
-  <rect x="1646.6404333333328" y="579.5" width="119.22400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1706.2524333333329" y="594.65" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Invoke w/ TaskToken</text>
-</g>
-<g class="edge-label" data-from="Starter" data-to="S3Docs" data-label="Check PDF pages &lt;= 20">
-  <rect x="1446.8555000000003" y="732.6999999999999" width="130.51000000000005" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1512.1105000000005" y="747.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Check PDF pages &lt;= 20</text>
-</g>
-<g class="edge-label" data-from="Starter" data-to="Textract" data-label="StartExpenseAnalysis">
-  <rect x="1997.4346833333327" y="708.6999999999999" width="124.57000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2059.719683333333" y="723.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">StartExpenseAnalysis</text>
-</g>
-<g class="edge-label" data-from="Starter" data-to="DdbJobs" data-label="Save job_id -&gt; task_token">
-  <rect x="1668.056683333333" y="744.6999999999999" width="137.63800000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1736.875683333333" y="759.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Save job_id -&gt; task_token</text>
-</g>
-<g class="edge-label" data-from="Textract" data-to="SNS" data-label="Completion Event">
-  <rect x="2478.7685999999994" y="861.8999999999999" width="97.84000000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2527.6885999999995" y="877.0499999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Completion Event</text>
-</g>
-<g class="edge-label" data-from="SQS" data-to="DLQ" data-label="Max 3 retries">
-  <rect x="2563.5180999999993" y="1099.9999999999998" width="80.02000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2603.5280999999995" y="1115.1499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Max 3 retries</text>
-</g>
-<g class="edge-label" data-from="SQS" data-to="Completion" data-label="Trigger">
-  <rect x="3073.670916666667" y="970.7999999999998" width="54.478" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="3100.909916666667" y="985.9499999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Trigger</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="DdbJobs" data-label="Claim job atomically">
-  <rect x="2715.8592499999995" y="720.6999999999999" width="106.75000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2769.2342499999995" y="735.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Claim job atomically</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="Textract" data-label="GetExpenseAnalysis (NextToken)">
-  <rect x="2912.4532499999996" y="732.6999999999999" width="177.436" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="3001.1712499999994" y="747.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">GetExpenseAnalysis (NextToken)</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="S3Docs" data-label="Archive raw JSON">
-  <rect x="2075.004683333333" y="676.4" width="105.56199999999998" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2127.785683333333" y="691.55" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Archive raw JSON</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="Secrets" data-label="Read API key">
-  <rect x="2064.22325" y="353.4000000000001" width="80.61400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2104.53025" y="368.55000000000007" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Read API key</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="Groq" data-label="Normalized items only">
-  <rect x="2317.4662499999995" y="353.4000000000001" width="118.63000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2376.7812499999995" y="368.55000000000007" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Normalized items only</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="DdbInvoices" data-label="Save InvoiceRecord">
-  <rect x="2534.5732499999995" y="438.30000000000007" width="114.47200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2591.8092499999993" y="453.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Save InvoiceRecord</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="DdbBatches" data-label="Increment counters">
-  <rect x="1743.256" y="426.30000000000007" width="108.53200000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1797.5220000000002" y="441.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Increment counters</text>
-</g>
-<g class="edge-label" data-from="Completion" data-to="Sfn" data-label="SendTaskSuccess">
-  <rect x="2653.04525" y="450.30000000000007" width="110.31400000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="2708.2022500000003" y="465.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">SendTaskSuccess</text>
-</g>
-<g class="edge-label" data-from="Sfn" data-to="BatchMgr" data-label="FinalizeBatch (Duplicate check)">
-  <rect x="1565.4295" y="426.30000000000007" width="166.15000000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="1648.5045" y="441.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">FinalizeBatch (Duplicate check)</text>
-</g>
-<g class="edge-label" data-from="ReviewMgr" data-to="DdbInvoices" data-label="Optimistic lock PATCH (version)">
-  <rect x="860.36275" y="402.30000000000007" width="165.556" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="943.14075" y="417.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Optimistic lock PATCH (version)</text>
-</g>
-<g class="edge-label" data-from="ReviewMgr" data-to="DdbBatches" data-label="Update review status">
-  <rect x="736.272" y="414.30000000000007" width="115.066" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="793.8050000000001" y="429.45000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Update review status</text>
-</g>
-<g class="edge-label" data-from="ExcelGen" data-to="DdbBatches" data-label="Read batch &amp; invoices">
-  <rect x="387.984" y="659.8" width="120.41200000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="448.19" y="674.9499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Read batch &amp; invoices</text>
-</g>
-<g class="edge-label" data-from="ExcelGen" data-to="DdbInvoices" data-label="Read invoices">
-  <rect x="647.5" y="603.5" width="84.77200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="689.886" y="618.65" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Read invoices</text>
-</g>
-<g class="edge-label" data-from="ExcelGen" data-to="DdbBatches" data-label="Save ExportJobRecord">
-  <rect x="512.3960000000002" y="635.8" width="131.10399999999998" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="577.9480000000002" y="650.9499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Save ExportJobRecord</text>
-</g>
-<g class="edge-label" data-from="ExcelGen" data-to="S3Docs" data-label="Upload .xlsx &amp; Presigned GET">
-  <rect x="301.984" y="732.6999999999999" width="157.83400000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
-  <text x="380.901" y="747.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Upload .xlsx &amp; Presigned GET</text>
-</g>
-<g class="node" data-id="Client" data-label="Next.js Frontend (CloudFront OAC / Local)" data-shape="rectangle">
-  <rect x="121.99133333333276" y="40" width="286.4799999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="265.2313333333327" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Next.js Frontend (CloudFront OAC / Local)</text>
-</g>
-<g class="node" data-id="Cognito" data-label="Amazon Cognito (User Pool + JWT)" data-shape="rectangle">
-  <rect x="40" y="620.5" width="244.984" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="162.49200000000002" y="638.95" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Amazon Cognito (User Pool + JWT)</text>
-</g>
-<g class="node" data-id="ApiGw" data-label="API Gateway HTTP API (JWT Authorizer) / FastAPI" data-shape="rectangle">
-  <rect x="691.6863333333332" y="169.2" width="336.1269999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="859.7498333333332" y="187.64999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">API Gateway HTTP API (JWT Authorizer) / FastAPI</text>
-</g>
-<g class="node" data-id="BatchMgr" data-label="Lambda: batch_manager" data-shape="rectangle">
-  <rect x="1249.7140000000002" y="328.40000000000003" width="186.44500000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="1342.9365000000003" y="346.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lambda: batch_manager</text>
-</g>
-<g class="node" data-id="ReviewMgr" data-label="Lambda: review_manager" data-shape="rectangle">
-  <rect x="774.40225" y="328.40000000000003" width="193.855" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="871.32975" y="346.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lambda: review_manager</text>
-</g>
-<g class="node" data-id="ExcelGen" data-label="Lambda: excel_generator" data-shape="rectangle">
-  <rect x="401.45641666666614" y="547.6" width="193.855" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="498.38391666666615" y="566.0500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lambda: excel_generator</text>
-</g>
-<g class="node" data-id="S3Docs" data-label="S3: invoiceiq-documents (Private, SSE-S3)" data-shape="rectangle">
-  <rect x="892.5920000000001" y="793.9999999999999" width="288.70299999999986" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="1036.9435" y="812.4499999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">S3: invoiceiq-documents (Private, SSE-S3)</text>
-</g>
-<g class="node" data-id="Sfn" data-label="Step Functions: Map MaxConcurrency 3" data-shape="rectangle">
-  <rect x="1567.105433333333" y="499.6000000000001" width="279.06999999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="1706.640433333333" y="518.0500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Step Functions: Map MaxConcurrency 3</text>
-</g>
-<g class="node" data-id="Starter" data-label="Lambda: invoice_starter (waitForTaskToken)" data-shape="rectangle">
-  <rect x="1552.2854333333328" y="652.8" width="308.71" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="1706.6404333333328" y="671.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lambda: invoice_starter (waitForTaskToken)</text>
-</g>
-<g class="node" data-id="Textract" data-label="Amazon Textract (StartExpenseAnalysis)" data-shape="rectangle">
-  <rect x="2385.2695999999996" y="793.9999999999999" width="284.99799999999993" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2527.7685999999994" y="812.4499999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Amazon Textract (StartExpenseAnalysis)</text>
-</g>
-<g class="node" data-id="SNS" data-label="SNS: textract-events" data-shape="rectangle">
-  <rect x="2446.7725999999993" y="935.1999999999998" width="161.99200000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2527.7685999999994" y="953.6499999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">SNS: textract-events</text>
-</g>
-<g class="node" data-id="SQS" data-label="SQS: textract-completion" data-shape="rectangle">
-  <rect x="2511.9070999999994" y="1020.0999999999998" width="184.22199999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2604.0180999999993" y="1038.5499999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">SQS: textract-completion</text>
-</g>
-<g class="node" data-id="DLQ" data-label="SQS DLQ + CloudWatch Alarm" data-shape="rectangle">
-  <rect x="2495.9755999999998" y="1173.2999999999997" width="216.08499999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2604.0181" y="1191.7499999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">SQS DLQ + CloudWatch Alarm</text>
-</g>
-<g class="node" data-id="Completion" data-label="Lambda: textract_completion" data-shape="rectangle">
-  <rect x="2236.825083333333" y="237.50000000000006" width="208.67499999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2341.1625833333333" y="255.95000000000005" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lambda: textract_completion</text>
-</g>
-<g class="node" data-id="Groq" data-label="Groq API / Heuristic Fallback (Optional)" data-shape="rectangle">
-  <rect x="2243.3592499999995" y="426.7000000000001" width="267.21399999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2376.9662499999995" y="445.1500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Groq API / Heuristic Fallback (Optional)</text>
-</g>
-<g class="node" data-id="Secrets" data-label="Secrets Manager: groq-secret" data-shape="rectangle">
-  <rect x="1994.0872500000003" y="426.7000000000001" width="221.27199999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2104.7232500000005" y="445.1500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Secrets Manager: groq-secret</text>
-</g>
-<g class="node" data-id="DdbBatches" data-label="DynamoDB: batches (PK tenant_id, SK batch_id)" data-shape="rectangle">
-  <rect x="635.1005000000001" y="709.0999999999999" width="318.34299999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="794.2720000000002" y="727.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">DynamoDB: batches (PK tenant_id, SK batch_id)</text>
-</g>
-<g class="node" data-id="DdbInvoices" data-label="DynamoDB: invoices (PK batch_id, SK invoice_id + GSI)" data-shape="rectangle">
-  <rect x="1120.0735000000002" y="652.8" width="361.3209999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="1300.7340000000002" y="671.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">DynamoDB: invoices (PK batch_id, SK invoice_id + GSI)</text>
-</g>
-<g class="node" data-id="DdbJobs" data-label="DynamoDB: textract-jobs (PK job_id, 7d TTL)" data-shape="rectangle">
-  <rect x="2057.4516" y="793.9999999999999" width="299.818" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
-  <text x="2207.3606" y="812.4499999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">DynamoDB: textract-jobs (PK job_id, 7d TTL)</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 860" width="1400" height="860">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .panel { fill: #111c33; stroke: #334155; stroke-width: 1.5; rx: 12; }
+      .box { fill: #1e293b; stroke: #475569; stroke-width: 1.5; rx: 10; }
+      .box-accent { fill: #1e1b4b; stroke: #6366f1; stroke-width: 1.75; rx: 10; }
+      .box-green { fill: #052e2b; stroke: #10b981; stroke-width: 1.75; rx: 10; }
+      .box-amber { fill: #2b1d0e; stroke: #f59e0b; stroke-width: 1.5; rx: 10; }
+      .title { font-family: Inter, Segoe UI, system-ui, sans-serif; font-size: 22px; font-weight: 700; fill: #f8fafc; }
+      .subtitle { font-family: Inter, Segoe UI, system-ui, sans-serif; font-size: 13px; fill: #94a3b8; }
+      .sec-hdr { font-family: Inter, Segoe UI, system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; fill: #818cf8; text-transform: uppercase; }
+      .node-title { font-family: Inter, Segoe UI, system-ui, sans-serif; font-size: 14px; font-weight: 700; fill: #f8fafc; }
+      .node-sub { font-family: Inter, Segoe UI, system-ui, sans-serif; font-size: 11.5px; fill: #cbd5e1; }
+      .edge-lbl { font-family: Inter, Segoe UI, system-ui, sans-serif; font-size: 10.5px; font-weight: 600; fill: #94a3b8; }
+      .arrow { fill: none; stroke: #64748b; stroke-width: 1.75; marker-end: url(#arr); }
+      .arrow-indigo { fill: none; stroke: #818cf8; stroke-width: 2; marker-end: url(#arr-indigo); }
+      .arrow-green { fill: none; stroke: #34d399; stroke-width: 2; marker-end: url(#arr-green); }
+      .arrow-dash { fill: none; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 5 4; marker-end: url(#arr); }
+    </style>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#64748b" />
+    </marker>
+    <marker id="arr-indigo" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#818cf8" />
+    </marker>
+    <marker id="arr-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#34d399" />
+    </marker>
+  </defs>
+
+  <rect width="1400" height="860" class="bg" />
+
+  <!-- Header -->
+  <text x="36" y="42" class="title">InvoiceIQ — Enterprise Serverless AWS Architecture</text>
+  <text x="36" y="64" class="subtitle">Single-Origin CloudFront + BFF HttpOnly Cookies + Isolated Lambdas + Step Functions Async OCR Fallback (Textract -&gt; Bedrock -&gt; Groq)</text>
+
+  <!-- Section Panels -->
+  <rect x="28" y="88" width="248" height="744" class="panel" />
+  <text x="44" y="112" class="sec-hdr">1. Edge &amp; Storage</text>
+
+  <rect x="300" y="88" width="268" height="744" class="panel" />
+  <text x="316" y="112" class="sec-hdr">2. API &amp; BFF Auth</text>
+
+  <rect x="592" y="88" width="318" height="744" class="panel" />
+  <text x="608" y="112" class="sec-hdr">3. Services, Layers &amp; Data</text>
+
+  <rect x="934" y="88" width="438" height="744" class="panel" />
+  <text x="950" y="112" class="sec-hdr">4. Async OCR &amp; Observability</text>
+
+  <!-- Column 1 Nodes -->
+  <rect x="44" y="132" width="216" height="72" class="box-accent" />
+  <text x="58" y="160" class="node-title">Browser (Next.js 15 App)</text>
+  <text x="58" y="180" class="node-sub">__Host-invoiceiq_sid (HttpOnly)</text>
+  <text x="58" y="195" class="node-sub">Zero tokens in JS / Web Storage</text>
+
+  <rect x="44" y="248" width="216" height="92" class="box-accent" />
+  <text x="58" y="276" class="node-title">Amazon CloudFront</text>
+  <text x="58" y="296" class="node-sub">Single HTTPS Origin + Headers</text>
+  <text x="58" y="313" class="node-sub">/* -&gt; S3 OAC (URI Rewrite)</text>
+  <text x="58" y="330" class="node-sub">/auth/* &amp; /api/* -&gt; HTTP API</text>
+
+  <rect x="44" y="392" width="216" height="72" class="box" />
+  <text x="58" y="420" class="node-title">S3 FrontendBucket</text>
+  <text x="58" y="440" class="node-sub">Private Static Export (out/)</text>
+  <text x="58" y="455" class="node-sub">Locked via CloudFront OAC</text>
+
+  <rect x="44" y="520" width="216" height="90" class="box" />
+  <text x="58" y="548" class="node-title">S3 DocumentsBucket</text>
+  <text x="58" y="568" class="node-sub">Direct Browser Presigned PUT</text>
+  <text x="58" y="585" class="node-sub">Raw JSON (30d Lifecycle)</text>
+  <text x="58" y="601" class="node-sub">6-Sheet Excel Downloads</text>
+
+  <!-- Column 2 Nodes -->
+  <rect x="316" y="132" width="236" height="84" class="box-accent" />
+  <text x="330" y="160" class="node-title">API Gateway HTTP API v2</text>
+  <text x="330" y="180" class="node-sub">/auth/* -&gt; Authorizer: NONE</text>
+  <text x="330" y="197" class="node-sub">/api/*  -&gt; SessionCookieAuth</text>
+
+  <rect x="316" y="260" width="236" height="92" class="box-green" />
+  <text x="330" y="288" class="node-title">SessionAuthorizerFunction</text>
+  <text x="330" y="308" class="node-sub">Verify SHA-256 Session + TTL</text>
+  <text x="330" y="325" class="node-sub">Enforce X-CSRF-Token (Mutate)</text>
+  <text x="330" y="342" class="node-sub">Auto REFRESH_TOKEN_AUTH</text>
+
+  <rect x="316" y="396" width="236" height="88" class="box-green" />
+  <text x="330" y="424" class="node-title">AuthBffFunction</text>
+  <text x="330" y="444" class="node-sub">/auth/login &amp; /auth/new-password</text>
+  <text x="330" y="461" class="node-sub">/auth/me &amp; /auth/logout (Revoke)</text>
+  <text x="330" y="476" class="node-sub">HMAC SECRET_HASH to Cognito</text>
+
+  <rect x="316" y="532" width="236" height="82" class="box" />
+  <text x="330" y="560" class="node-title">Amazon Cognito</text>
+  <text x="330" y="580" class="node-sub">UserPool + UserPoolBffClient</text>
+  <text x="330" y="597" class="node-sub">ClientSecret + TokenRevocation</text>
+
+  <rect x="316" y="662" width="236" height="86" class="box" />
+  <text x="330" y="690" class="node-title">DynamoDB SessionsTable</text>
+  <text x="330" y="710" class="node-sub">PK: SHA-256(sid), Encrypted</text>
+  <text x="330" y="727" class="node-sub">Id/Access/Refresh Tokens + TTL</text>
+
+  <!-- Column 3 Nodes -->
+  <rect x="610" y="132" width="282" height="76" class="box" />
+  <text x="624" y="158" class="node-title">BatchManagerFunction</text>
+  <text x="624" y="177" class="node-sub">Create Batches, Presigned URLs,</text>
+  <text x="624" y="193" class="node-sub">Status, Source &amp; Kickoff SFN</text>
+
+  <rect x="610" y="226" width="282" height="74" class="box" />
+  <text x="624" y="252" class="node-title">ReviewManagerFunction</text>
+  <text x="624" y="271" class="node-sub">PATCH Corrections (Optimistic Lock),</text>
+  <text x="624" y="287" class="node-sub">Approve / Reject / Complete Review</text>
+
+  <rect x="610" y="318" width="282" height="74" class="box" />
+  <text x="624" y="344" class="node-title">ExcelGeneratorFunction</text>
+  <text x="624" y="363" class="node-sub">6-Sheet GST Register (Draft/Final)</text>
+  <text x="624" y="379" class="node-sub">Signed S3 Export Download URL</text>
+
+  <rect x="610" y="424" width="282" height="106" class="box-accent" />
+  <text x="624" y="452" class="node-title">SharedCodeLayer (/opt/python)</text>
+  <text x="624" y="472" class="node-sub">domains/: GSTIN, Decimal Calc,</text>
+  <text x="624" y="489" class="node-sub">Review, Exports (Zero boto3)</text>
+  <text x="624" y="508" class="node-sub">infra/: AWS, HTTP, Security, OCR</text>
+
+  <rect x="610" y="548" width="282" height="68" class="box" />
+  <text x="624" y="574" class="node-title">DependenciesLayer</text>
+  <text x="624" y="594" class="node-sub">Pinned: pydantic, openpyxl, groq, pypdf</text>
+
+  <rect x="610" y="646" width="282" height="102" class="box" />
+  <text x="624" y="674" class="node-title">DynamoDB Core Tables (On-Demand)</text>
+  <text x="624" y="694" class="node-sub">- BatchesTable (tenant_id, batch_id)</text>
+  <text x="624" y="711" class="node-sub">- InvoicesTable (+ invoice_id-index GSI)</text>
+  <text x="624" y="728" class="node-sub">- TextractJobsTable (TaskToken + TTL)</text>
+
+  <!-- Column 4 Nodes -->
+  <rect x="952" y="132" width="402" height="76" class="box-accent" />
+  <text x="966" y="158" class="node-title">Step Functions (InvoiceProcessingStateMachine)</text>
+  <text x="966" y="177" class="node-sub">Map (MaxConcurrency=3) -&gt; .waitForTaskToken</text>
+  <text x="966" y="193" class="node-sub">Catch Failure Fallback -&gt; FinalizeBatch</text>
+
+  <rect x="952" y="232" width="192" height="82" class="box" />
+  <text x="964" y="258" class="node-title">InvoiceStarterFn</text>
+  <text x="964" y="277" class="node-sub">Start Textract or</text>
+  <text x="964" y="294" class="node-sub">fallback Bedrock/Groq</text>
+
+  <rect x="1162" y="232" width="192" height="82" class="box" />
+  <text x="1174" y="258" class="node-title">BatchFinalizerFn</text>
+  <text x="1174" y="277" class="node-sub">Batch Duplicates &amp;</text>
+  <text x="1174" y="294" class="node-sub">Final Batch Status</text>
+
+  <rect x="952" y="344" width="402" height="106" class="box-amber" />
+  <text x="966" y="372" class="node-title">Ordered OCR &amp; AI Fallback Chain</text>
+  <text x="966" y="393" class="node-sub">1. Amazon Textract (StartExpenseAnalysis)</text>
+  <text x="966" y="411" class="node-sub">2. Amazon Bedrock (Nova Lite Converse)</text>
+  <text x="966" y="429" class="node-sub">3. Groq Vision &amp; Privacy-Minimized Enrichment</text>
+
+  <rect x="952" y="480" width="402" height="74" class="box" />
+  <text x="966" y="506" class="node-title">Amazon SNS -&gt; SQS (+ DLQ MaxReceive 3)</text>
+  <text x="966" y="526" class="node-sub">TextractEventsTopic -&gt; TextractCompletionQueue</text>
+
+  <rect x="952" y="582" width="402" height="84" class="box" />
+  <text x="966" y="608" class="node-title">TextractCompletionFunction</text>
+  <text x="966" y="627" class="node-sub">Idempotent Job Claim -&gt; Parse or Silent Fallback</text>
+  <text x="966" y="644" class="node-sub">Validate GSTIN/Tax -&gt; Save DDB -&gt; SendTaskSuccess</text>
+
+  <rect x="952" y="694" width="402" height="84" class="box" />
+  <text x="966" y="722" class="node-title">CloudWatch Observability &amp; Cost Guard</text>
+  <text x="966" y="741" class="node-sub">8 Log Groups (30d) + Dashboard + TextractDLQAlarm</text>
+  <text x="966" y="758" class="node-sub">AWS Budgets: CreditProtectionBudget (80% Alert)</text>
+
+  <!-- Edges -->
+  <path d="M 152 204 L 152 248" class="arrow-indigo" />
+  <path d="M 152 340 L 152 392" class="arrow" />
+  <path d="M 260 294 L 288 294 L 288 174 L 316 174" class="arrow-indigo" />
+  <path d="M 152 204 L 32 204 L 32 565 L 44 565" class="arrow-dash" />
+  <text x="48" y="492" class="edge-lbl">Direct Presigned PUT</text>
+
+  <path d="M 434 216 L 434 260" class="arrow-green" />
+  <path d="M 552 194 L 574 194 L 574 440 L 552 440" class="arrow" />
+  <path d="M 434 484 L 434 532" class="arrow" />
+  <path d="M 380 484 L 380 662" class="arrow-green" />
+  <path d="M 488 352 L 488 662" class="arrow-green" />
+  <path d="M 434 352 L 434 532" class="arrow-dash" />
+
+  <path d="M 552 170 L 610 170" class="arrow-indigo" />
+  <path d="M 552 180 L 584 180 L 584 263 L 610 263" class="arrow-indigo" />
+  <path d="M 552 188 L 576 188 L 576 355 L 610 355" class="arrow-indigo" />
+
+  <path d="M 751 424 L 751 392" class="arrow-dash" />
+  <path d="M 751 548 L 751 530" class="arrow-dash" />
+
+  <path d="M 892 170 L 952 170" class="arrow-indigo" />
+  <path d="M 1048 208 L 1048 232" class="arrow" />
+  <path d="M 1258 208 L 1258 232" class="arrow" />
+  <path d="M 1048 314 L 1048 344" class="arrow" />
+  <path d="M 1153 450 L 1153 480" class="arrow" />
+  <path d="M 1153 554 L 1153 582" class="arrow" />
+  <path d="M 952 624 L 916 624 L 916 182 L 952 182" class="arrow-green" />
+  <path d="M 892 696 L 952 696" class="arrow-dash" />
 </svg>
