@@ -4,19 +4,24 @@ variables:
   AWS_REGION: "us-east-1"
   STACK_NAME: "invoiceiq-dev"
   SAM_CLI_TELEMETRY: "0"
-  PIP_DEFAULT_TIMEOUT: "120"
-  PIP_RETRIES: "10"
-  UV_HTTP_TIMEOUT: "120"
-  UV_HTTP_RETRIES: "10"
+  PIP_DEFAULT_TIMEOUT: "20"
+  PIP_RETRIES: "3"
+  UV_HTTP_TIMEOUT: "20"
+  UV_HTTP_RETRIES: "3"
+  UV_CONCURRENT_DOWNLOADS: "4"
 
 stages:
   - stage: DeployDev
     displayName: "CD — Deploy Dev"
     jobs:
       - job: DeployServerless
+        timeoutInMinutes: 25
         pool:
           vmImage: "ubuntu-latest"
         steps:
+          - checkout: self
+            fetchDepth: 1
+            fetchTags: false
           - template: templates/sam-deploy.yml
             parameters:
               environment: dev

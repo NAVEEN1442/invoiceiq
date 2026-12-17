@@ -8,10 +8,19 @@ steps:
     inputs:
       versionSpec: ${{ parameters.nodeVersion }}
 
+  - task: Cache@2
+    displayName: "Cache npm packages"
+    inputs:
+      key: 'npm | "$(Agent.OS)" | frontend/package-lock.json'
+      restoreKeys: |
+        npm | "$(Agent.OS)"
+      path: $(Pipeline.Workspace)/.cache/npm
+
   - script: |
       set -euo pipefail
+      export npm_config_cache="$(Pipeline.Workspace)/.cache/npm"
       cd frontend
-      npm ci
+      npm ci --prefer-offline --no-audit --no-fund
       npx next typegen
       npx tsc --noEmit
       npm run build
