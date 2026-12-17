@@ -46,6 +46,9 @@ steps:
       echo "precedence ::ffff:0:0/96  100" | sudo tee -a /etc/gai.conf >/dev/null 2>&1 || true
       export PIP_DEFAULT_TIMEOUT=30
       export PIP_RETRIES=5
+      if [ -n "${PYPI_INDEX_URL:-}" ] && [ "${PYPI_INDEX_URL}" != '$(PYPI_INDEX_URL)' ]; then
+        export PIP_INDEX_URL="${PYPI_INDEX_URL}"
+      fi
       cd infrastructure
       if ! sam build; then
         echo "Native sam build failed; retrying once after 5s..."
@@ -146,3 +149,4 @@ steps:
       GROQ_API_KEY: $(GROQ_API_KEY)
       BUDGET_ALERT_EMAIL: $(BUDGET_ALERT_EMAIL)
       SAM_ARTIFACTS_BUCKET: $(SAM_ARTIFACTS_BUCKET)
+      PYPI_INDEX_URL: $(PYPI_INDEX_URL)
