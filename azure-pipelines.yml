@@ -37,6 +37,8 @@ variables:
   SAM_CLI_TELEMETRY: "0"
   PIP_DEFAULT_TIMEOUT: "120"
   PIP_RETRIES: "10"
+  UV_HTTP_TIMEOUT: "120"
+  UV_HTTP_RETRIES: "10"
   # Configure these secret/pipeline variables in Azure DevOps (Pipeline -> Variables):
   # - AWS_ACCESS_KEY_ID (secret)
   # - AWS_SECRET_ACCESS_KEY (secret)
@@ -60,12 +62,21 @@ stages:
           - script: |
               set -euo pipefail
               sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
-              if curl --ipv4 -fsSL https://astral.sh/uv/install.sh | sh; then
-                export PATH="$HOME/.local/bin:$PATH"
-                uv pip install --python "$(which python)" -e ".[dev]"
-              else
-                python -m pip install -e ".[dev]" || (sleep 5 && python -m pip install -e ".[dev]")
-              fi
+              install_deps() {
+                if command -v uv >/dev/null 2>&1 || curl --ipv4 --retry 5 --retry-all-errors -fsSL https://astral.sh/uv/install.sh | sh; then
+                  export PATH="$HOME/.local/bin:$PATH"
+                  uv pip install --python "$(which python)" -e ".[dev]" && return 0
+                fi
+                python -m pip install -e ".[dev]"
+              }
+              for attempt in 1 2 3; do
+                if install_deps; then
+                  break
+                fi
+                echo "Dependency install attempt $attempt failed; retrying in 8s..."
+                [ "$attempt" -lt 3 ] || exit 1
+                sleep 8
+              done
               python scripts/generate_sample_invoices.py
               python -m pytest -v
               python -m ruff check backend scripts
@@ -109,14 +120,23 @@ stages:
           - script: |
               set -euo pipefail
               sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
-              if curl --ipv4 -fsSL https://astral.sh/uv/install.sh | sh; then
-                export PATH="$HOME/.local/bin:$PATH"
-                uv pip install --python "$(which python)" wheel setuptools aws-sam-cli
-                command -v aws >/dev/null 2>&1 || uv pip install --python "$(which python)" awscli
-              else
-                python -m pip install wheel setuptools aws-sam-cli || (sleep 5 && python -m pip install wheel setuptools aws-sam-cli)
-                command -v aws >/dev/null 2>&1 || python -m pip install awscli
+
+              if ! command -v aws >/dev/null 2>&1; then
+                echo "Installing AWS CLI v2..."
+                curl --ipv4 --retry 5 --retry-all-errors -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+                unzip -q /tmp/awscliv2.zip -d /tmp/awscli-inst
+                sudo /tmp/awscli-inst/aws/install --update || sudo /tmp/awscli-inst/aws/install
+                rm -rf /tmp/awscliv2.zip /tmp/awscli-inst
               fi
+
+              if ! command -v sam >/dev/null 2>&1; then
+                echo "Installing AWS SAM CLI standalone binary..."
+                curl --ipv4 --retry 5 --retry-all-errors -fsSL "https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-x86_64.zip" -o /tmp/aws-sam-cli.zip
+                unzip -q /tmp/aws-sam-cli.zip -d /tmp/sam-inst
+                sudo /tmp/sam-inst/install --update || sudo /tmp/sam-inst/install
+                rm -rf /tmp/aws-sam-cli.zip /tmp/sam-inst
+              fi
+
               python --version
               pip --version
               aws --version
