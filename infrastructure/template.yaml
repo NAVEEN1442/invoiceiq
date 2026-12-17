@@ -275,6 +275,7 @@ Resources:
             FunctionArn: !GetAtt SessionAuthorizerFunction.Arn
             AuthorizerPayloadFormatVersion: "2.0"
             EnableSimpleResponses: true
+            EnableFunctionDefaultPermissions: true
             Identity:
               Headers:
                 - Cookie

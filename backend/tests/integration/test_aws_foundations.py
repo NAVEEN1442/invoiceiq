@@ -158,6 +158,8 @@ def test_sam_template_and_asl_structure() -> None:
     assert resources["SessionsTable"]["Properties"]["TimeToLiveSpecification"]["Enabled"] is True
     assert resources["UserPoolBffClient"]["Properties"]["GenerateSecret"] is True
     assert resources["UserPoolBffClient"]["Properties"]["EnableTokenRevocation"] is True
+    session_auth = resources["InvoiceIQHttpApi"]["Properties"]["Auth"]["Authorizers"]["SessionCookieAuthorizer"]
+    assert session_auth["EnableFunctionDefaultPermissions"] is True
     policy_stmt = resources["FrontendBucketPolicy"]["Properties"]["PolicyDocument"]["Statement"][0]
     assert policy_stmt["Principal"]["Service"] == "cloudfront.amazonaws.com"
     assert "AWS:SourceArn" in policy_stmt["Condition"]["StringEquals"]
