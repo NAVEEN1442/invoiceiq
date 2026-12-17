@@ -37,11 +37,11 @@ dev = [
 invoiceiq = "backend.cli:main"
 
 [tool.setuptools.packages.find]
-where = ["backend"]
+where = ["backend/core", "backend"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
-pythonpath = ["backend", "."]
+pythonpath = ["backend/core", "backend", "."]
 
 [tool.ruff]
 line-length = 100

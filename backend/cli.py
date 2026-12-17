@@ -7,13 +7,15 @@ import json
 import sys
 from pathlib import Path
 
-_BACKEND_DIR = str(Path(__file__).resolve().parent)
-if _BACKEND_DIR not in sys.path:
-    sys.path.insert(0, _BACKEND_DIR)
+_BACKEND_DIR = Path(__file__).resolve().parent
+_CORE_DIR = _BACKEND_DIR / "core"
+for _p in (str(_CORE_DIR), str(_BACKEND_DIR)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from shared.calculations import summarize_exceptions  # noqa: E402
-from shared.export import generate_excel_workbook  # noqa: E402
-from shared.extraction import process_batch_directory  # noqa: E402
+from domains.calculations import summarize_exceptions  # noqa: E402
+from domains.exports import generate_excel_workbook  # noqa: E402
+from infra.ocr import process_batch_directory  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -98,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         import uvicorn
 
-        uvicorn.run("api.app:app", host=args.host, port=args.port, reload=False)
+        uvicorn.run("services.local_api.app:app", host=args.host, port=args.port, reload=False)
         return 0
     return 1
 

@@ -1,0 +1,28 @@
+trigger: none
+
+pr:
+  branches:
+    include:
+      - main
+      - develop
+
+variables:
+  PIP_DEFAULT_TIMEOUT: "120"
+  PIP_RETRIES: "10"
+  UV_HTTP_TIMEOUT: "120"
+  UV_HTTP_RETRIES: "10"
+
+jobs:
+  - job: BackendTests
+    displayName: "Backend Tests & Lint"
+    pool:
+      vmImage: "ubuntu-latest"
+    steps:
+      - template: templates/python-ci.yml
+
+  - job: FrontendBuild
+    displayName: "Next.js Static Build"
+    pool:
+      vmImage: "ubuntu-latest"
+    steps:
+      - template: templates/frontend-ci.yml

@@ -10,12 +10,13 @@ from decimal import Decimal
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "backend" / "core"))
 sys.path.insert(0, str(_ROOT / "backend"))
 sys.path.insert(0, str(_ROOT))
 
-from shared.export import generate_excel_workbook  # noqa: E402
-from shared.extraction import process_batch_directory  # noqa: E402
-from shared.schemas import InvoiceStatus  # noqa: E402
+from domains.exports import generate_excel_workbook  # noqa: E402
+from domains.schemas import InvoiceStatus  # noqa: E402
+from infra.ocr import process_batch_directory  # noqa: E402
 
 from scripts.estimate_batch_cost import estimate_batch_cost  # noqa: E402
 

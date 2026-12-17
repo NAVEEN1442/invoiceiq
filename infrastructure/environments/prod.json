@@ -1,0 +1,10 @@
+[
+  { "ParameterKey": "Environment", "ParameterValue": "prod" },
+  { "ParameterKey": "EnableCloudFront", "ParameterValue": "true" },
+  { "ParameterKey": "OcrProvider", "ParameterValue": "auto" },
+  { "ParameterKey": "OcrFallbackOrder", "ParameterValue": "textract,bedrock,groq" },
+  { "ParameterKey": "BedrockModelId", "ParameterValue": "us.amazon.nova-lite-v1:0" },
+  { "ParameterKey": "EnableAIEnrichment", "ParameterValue": "true" },
+  { "ParameterKey": "AllowedCorsOrigin", "ParameterValue": "*" },
+  { "ParameterKey": "MonthlyBudgetLimitUSD", "ParameterValue": "100" }
+]

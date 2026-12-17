@@ -1,0 +1,145 @@
+parameters:
+  - name: environment
+    type: string
+    default: dev
+  - name: enableCloudFront
+    type: boolean
+    default: true
+  - name: enableAIEnrichment
+    type: boolean
+    default: true
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.13"
+
+  - script: |
+      set -euo pipefail
+      sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
+
+      if ! command -v aws >/dev/null 2>&1; then
+        echo "Installing AWS CLI v2..."
+        curl --ipv4 --retry 5 --retry-all-errors -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+        unzip -q /tmp/awscliv2.zip -d /tmp/awscli-inst
+        sudo /tmp/awscli-inst/aws/install --update || sudo /tmp/awscli-inst/aws/install
+        rm -rf /tmp/awscliv2.zip /tmp/awscli-inst
+      fi
+
+      if ! command -v sam >/dev/null 2>&1; then
+        echo "Installing AWS SAM CLI standalone binary..."
+        curl --ipv4 --retry 5 --retry-all-errors -fsSL "https://github.com/aws/aws-sam-cli/releases/latest/download/aws-sam-cli-linux-x86_64.zip" -o /tmp/aws-sam-cli.zip
+        unzip -q /tmp/aws-sam-cli.zip -d /tmp/sam-inst
+        sudo /tmp/sam-inst/install --update || sudo /tmp/sam-inst/install
+        rm -rf /tmp/aws-sam-cli.zip /tmp/sam-inst
+      fi
+
+      python --version
+      pip --version
+      aws --version
+      sam --version
+    displayName: "Install AWS CLI & SAM CLI"
+
+  - script: |
+      set -euo pipefail
+      sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
+      cd infrastructure
+      if ! sam build; then
+        echo "Native sam build failed; retrying once after 5s..."
+        sleep 5
+        rm -rf .aws-sam/build
+        if ! sam build --debug; then
+          echo "Retrying with sam build --use-container --debug..."
+          rm -rf .aws-sam/build
+          sam build --use-container --debug
+        fi
+      fi
+
+      S3_ARGS=(--resolve-s3)
+      if [ -n "${SAM_ARTIFACTS_BUCKET:-}" ] && [ "${SAM_ARTIFACTS_BUCKET}" != '$(SAM_ARTIFACTS_BUCKET)' ]; then
+        S3_ARGS=(--s3-bucket "${SAM_ARTIFACTS_BUCKET}")
+      fi
+
+      sam package \
+        "${S3_ARGS[@]}" \
+        --s3-prefix "${STACK_NAME}" \
+        --region "${AWS_REGION}" \
+        --output-template-file .aws-sam/packaged.yaml
+
+      STACK_EXISTS=true
+      if ! aws cloudformation describe-stacks --stack-name "${STACK_NAME}" --region "${AWS_REGION}" >/dev/null 2>&1; then
+        STACK_EXISTS=false
+      fi
+      export STACK_EXISTS
+
+      python3 - <<'PY'
+      import json
+      import os
+
+      def is_set(name: str) -> bool:
+          val = os.environ.get(name, "")
+          return bool(val) and val != f"$({name})"
+
+      stack_exists = os.environ.get("STACK_EXISTS") == "true"
+      params = [
+          {"ParameterKey": "Environment", "ParameterValue": "${{ parameters.environment }}"},
+          {"ParameterKey": "EnableCloudFront", "ParameterValue": "${{ lower(parameters.enableCloudFront) }}"},
+          {"ParameterKey": "OcrProvider", "ParameterValue": "auto"},
+          {"ParameterKey": "OcrFallbackOrder", "ParameterValue": "textract,bedrock,groq"},
+          {"ParameterKey": "BedrockModelId", "ParameterValue": "us.amazon.nova-lite-v1:0"},
+          {"ParameterKey": "EnableAIEnrichment", "ParameterValue": "${{ lower(parameters.enableAIEnrichment) }}"},
+          {"ParameterKey": "AllowedCorsOrigin", "ParameterValue": "*"},
+          {"ParameterKey": "MonthlyBudgetLimitUSD", "ParameterValue": "25"},
+      ]
+      if is_set("GROQ_API_KEY"):
+          params.append({"ParameterKey": "GroqApiKey", "ParameterValue": os.environ["GROQ_API_KEY"]})
+      elif stack_exists:
+          params.append({"ParameterKey": "GroqApiKey", "UsePreviousValue": True})
+
+      if is_set("BUDGET_ALERT_EMAIL"):
+          params.append({"ParameterKey": "BudgetAlertEmail", "ParameterValue": os.environ["BUDGET_ALERT_EMAIL"]})
+      elif stack_exists:
+          params.append({"ParameterKey": "BudgetAlertEmail", "UsePreviousValue": True})
+
+      with open(".aws-sam/cf-params.json", "w", encoding="utf-8") as f:
+          json.dump(params, f)
+      PY
+
+      if [ "${STACK_EXISTS}" = "true" ]; then
+        set +e
+        OUT=$(aws cloudformation update-stack \
+          --stack-name "${STACK_NAME}" \
+          --template-body file://.aws-sam/packaged.yaml \
+          --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+          --region "${AWS_REGION}" \
+          --parameters file://.aws-sam/cf-params.json 2>&1)
+        STATUS=$?
+        set -e
+        if [ $STATUS -ne 0 ]; then
+          if echo "$OUT" | grep -q "No updates are to be performed"; then
+            echo "No CloudFormation changes to deploy."
+          else
+            echo "$OUT" >&2
+            exit $STATUS
+          fi
+        else
+          aws cloudformation wait stack-update-complete --stack-name "${STACK_NAME}" --region "${AWS_REGION}"
+        fi
+      else
+        aws cloudformation create-stack \
+          --stack-name "${STACK_NAME}" \
+          --template-body file://.aws-sam/packaged.yaml \
+          --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+          --region "${AWS_REGION}" \
+          --parameters file://.aws-sam/cf-params.json
+        aws cloudformation wait stack-create-complete --stack-name "${STACK_NAME}" --region "${AWS_REGION}"
+      fi
+    displayName: "Build & deploy AWS SAM stack"
+    env:
+      AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+      AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+      AWS_DEFAULT_REGION: $(AWS_REGION)
+      STACK_NAME: $(STACK_NAME)
+      GROQ_API_KEY: $(GROQ_API_KEY)
+      BUDGET_ALERT_EMAIL: $(BUDGET_ALERT_EMAIL)
+      SAM_ARTIFACTS_BUCKET: $(SAM_ARTIFACTS_BUCKET)

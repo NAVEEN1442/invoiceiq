@@ -56,6 +56,7 @@ Globals:
       - x86_64
     Layers:
       - !Ref DependenciesLayer
+      - !Ref SharedCodeLayer
     Environment:
       Variables:
         ENVIRONMENT: !Ref Environment
@@ -359,6 +360,17 @@ Resources:
     Metadata:
       BuildMethod: python3.13
 
+  SharedCodeLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: !Sub invoiceiq-shared-code-${Environment}
+      Description: Shared pure business domains and AWS/security/HTTP infra modules
+      ContentUri: ../backend/core/
+      CompatibleRuntimes:
+        - python3.13
+    Metadata:
+      BuildMethod: python3.13
+
   # ---------------------------------------------------------------------------
   # Lambda Functions (Least-Privilege IAM per Function)
   # ---------------------------------------------------------------------------
@@ -366,8 +378,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-session-authorizer-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.session_authorizer.handler.lambda_handler
+      CodeUri: ../backend/services/auth/authorizer/
+      Handler: handler.lambda_handler
       Timeout: 10
       MemorySize: 256
       Environment:
@@ -390,8 +402,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-auth-bff-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.auth_bff.handler.lambda_handler
+      CodeUri: ../backend/services/auth/bff/
+      Handler: handler.lambda_handler
       Timeout: 15
       MemorySize: 256
       Environment:
@@ -448,8 +460,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-batch-manager-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.batch_manager.handler.lambda_handler
+      CodeUri: ../backend/services/batches/manager/
+      Handler: handler.lambda_handler
       Environment:
         Variables:
           STATE_MACHINE_ARN: !Ref InvoiceProcessingStateMachine
@@ -522,8 +534,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-invoice-starter-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.invoice_starter.handler.lambda_handler
+      CodeUri: ../backend/services/invoices/starter/
+      Handler: handler.lambda_handler
       Timeout: 120
       MemorySize: 1024
       Environment:
@@ -564,8 +576,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-textract-completion-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.textract_completion.handler.lambda_handler
+      CodeUri: ../backend/services/extraction/textract_completion/
+      Handler: handler.lambda_handler
       Timeout: 120
       Policies:
         - DynamoDBCrudPolicy:
@@ -603,8 +615,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-review-manager-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.review_manager.handler.lambda_handler
+      CodeUri: ../backend/services/review/manager/
+      Handler: handler.lambda_handler
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref BatchesTable
@@ -640,8 +652,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-excel-generator-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.excel_generator.handler.lambda_handler
+      CodeUri: ../backend/services/reporting/excel_generator/
+      Handler: handler.lambda_handler
       Timeout: 60
       MemorySize: 1024
       Policies:
@@ -684,8 +696,8 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub invoiceiq-batch-finalizer-${Environment}
-      CodeUri: ../backend/
-      Handler: functions.batch_manager.handler.lambda_handler
+      CodeUri: ../backend/services/batches/manager/
+      Handler: handler.lambda_handler
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref BatchesTable

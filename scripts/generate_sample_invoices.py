@@ -7,9 +7,11 @@ import sys
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "backend" / "core"))
 sys.path.insert(0, str(_ROOT / "backend"))
 sys.path.insert(0, str(_ROOT))
 
+from domains.gst import compute_gstin_checksum  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 from reportlab.lib import colors  # noqa: E402
 from reportlab.lib.pagesizes import A4  # noqa: E402
@@ -23,7 +25,6 @@ from reportlab.platypus import (  # noqa: E402
     Table,
     TableStyle,
 )
-from shared.gst import compute_gstin_checksum  # noqa: E402
 
 
 def make_valid_gstin(prefix14: str) -> str:

@@ -1,0 +1,33 @@
+parameters:
+  - name: pythonVersion
+    type: string
+    default: "3.13"
+
+steps:
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: ${{ parameters.pythonVersion }}
+
+  - script: |
+      set -euo pipefail
+      sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1 || true
+      install_deps() {
+        if command -v uv >/dev/null 2>&1 || curl --ipv4 --retry 5 --retry-all-errors -fsSL https://astral.sh/uv/install.sh | sh; then
+          export PATH="$HOME/.local/bin:$PATH"
+          uv pip install --python "$(which python)" -e ".[dev]" && return 0
+        fi
+        python -m pip install -e ".[dev]"
+      }
+      for attempt in 1 2 3; do
+        if install_deps; then
+          break
+        fi
+        echo "Dependency install attempt $attempt failed; retrying in 8s..."
+        [ "$attempt" -lt 3 ] || exit 1
+        sleep 8
+      done
+      python scripts/generate_sample_invoices.py
+      python -m pytest -v
+      python -m ruff check backend scripts
+      python -m backend.cli process --input-dir sample-invoices --output-dir output --batch-id AZDO-CI-001 --enable-ai
+    displayName: "Run pytest, ruff, and CLI smoke test"

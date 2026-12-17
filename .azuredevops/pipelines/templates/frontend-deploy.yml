@@ -1,0 +1,44 @@
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: "22.x"
+
+  - script: |
+      set -euo pipefail
+      API_URL=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text)
+      FRONTEND_BUCKET=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
+      CF_DIST_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDistributionId'].OutputValue" --output text)
+      COGNITO_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CognitoHostedUiDomain'].OutputValue" --output text)
+      USER_POOL_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
+      COGNITO_CLIENT_ID=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='UserPoolClientId'].OutputValue" --output text)
+      CF_DOMAIN=$(aws cloudformation describe-stacks --stack-name "$(STACK_NAME)" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomainName'].OutputValue" --output text)
+
+      if [ -n "$CF_DOMAIN" ] && [ "$CF_DOMAIN" != "None" ]; then
+        FRONTEND_API_URL=""
+        REDIRECT_URI="https://${CF_DOMAIN}/"
+      else
+        FRONTEND_API_URL="$API_URL"
+        REDIRECT_URI="http://localhost:3000/"
+      fi
+
+      cd frontend
+      npm ci
+      NEXT_PUBLIC_API_URL="$FRONTEND_API_URL" \
+      NEXT_PUBLIC_AUTH_MODE="cognito" \
+      NEXT_PUBLIC_COGNITO_USER_POOL_ID="$USER_POOL_ID" \
+      NEXT_PUBLIC_COGNITO_DOMAIN="$COGNITO_DOMAIN" \
+      NEXT_PUBLIC_COGNITO_CLIENT_ID="$COGNITO_CLIENT_ID" \
+      NEXT_PUBLIC_COGNITO_REDIRECT_URI="$REDIRECT_URI" \
+      npm run build
+
+      aws s3 sync out "s3://${FRONTEND_BUCKET}" --delete
+      if [ -n "$CF_DIST_ID" ] && [ "$CF_DIST_ID" != "None" ]; then
+        aws cloudfront create-invalidation --distribution-id "$CF_DIST_ID" --paths "/*"
+      else
+        echo "CloudFront not enabled; synced static build to S3 only."
+      fi
+    displayName: "Build Next.js with stack outputs, sync to S3 & invalidate CloudFront"
+    env:
+      AWS_ACCESS_KEY_ID: $(AWS_ACCESS_KEY_ID)
+      AWS_SECRET_ACCESS_KEY: $(AWS_SECRET_ACCESS_KEY)
+      AWS_DEFAULT_REGION: $(AWS_REGION)

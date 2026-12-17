@@ -1,0 +1,25 @@
+trigger: none
+
+variables:
+  AWS_REGION: "us-east-1"
+  STACK_NAME: "invoiceiq-staging"
+  SAM_CLI_TELEMETRY: "0"
+  PIP_DEFAULT_TIMEOUT: "120"
+  PIP_RETRIES: "10"
+  UV_HTTP_TIMEOUT: "120"
+  UV_HTTP_RETRIES: "10"
+
+stages:
+  - stage: DeployStaging
+    displayName: "CD — Deploy Staging"
+    jobs:
+      - job: DeployServerless
+        pool:
+          vmImage: "ubuntu-latest"
+        steps:
+          - template: templates/sam-deploy.yml
+            parameters:
+              environment: staging
+              enableCloudFront: true
+              enableAIEnrichment: true
+          - template: templates/frontend-deploy.yml
